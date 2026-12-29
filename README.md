@@ -27,6 +27,8 @@
 
 ## The widget
 
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-load-still.webp"><img src="docs/images/demo-load.webp" alt="A short demo: the pointer rests on the memory bar and a list opens of what fills it, then a forgotten tunnel is closed in two clicks"></picture></p>
+
 <table>
 <tr>
 <td width="44%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-dark.png"><img src="docs/images/widget-light.png" width="360" alt="The widget: load, memory, disk, battery, open projects with their servers, and what was closed lately"></picture></td>
@@ -58,6 +60,8 @@ A notification about a tunnel open for more than an hour, or a project open for 
 
 The strip floats at the edge of the screen, with one circle for every Claude project and session. The number in the menu bar is how many of them wait for you. Click it to show or hide the strip, and drag the strip to the left, right or top of the screen.
 
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-ask-still.webp"><img src="docs/images/demo-ask.webp" alt="A short demo: a circle gets a yellow ring, and resting the pointer on it shows the question itself"></picture></p>
+
 ### What the marks mean
 
 <p align="center"><img src="docs/images/marks.png" alt="Seven circles with their marks: question, to do, unread, working, open, pull request and quiet"></p>
@@ -88,6 +92,8 @@ The strip floats at the edge of the screen, with one circle for every Claude pro
 
 ### Write first, choose the place later
 
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-write-still.webp"><img src="docs/images/demo-write.webp" alt="A short demo: a prompt is written, Dofek suggests the project it belongs to, and a click opens it in Claude"></picture></p>
+
 <table>
 <tr>
 <td width="46%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/prompt-dark.png"><img src="docs/images/prompt-light.png" width="360" alt="The new prompt panel, with a suggested project"></picture></td>
@@ -106,9 +112,9 @@ If an update of Claude changes its files and Dofek cannot read them, the strip s
 </tr>
 </table>
 
-The interface is in English, and so are the words that Dofek looks for when it tells a question from a task.
+The interface is in English, and so are the words that Dofek looks for when it tells a question from a task. There is also [a version in Hebrew](README.he.md), laid out right to left.
 
-<p align="center"><sub>The pictures of the interface were drawn by the app itself, with invented data.</sub></p>
+<p align="center"><sub>The interface in the pictures was drawn by the app itself, with invented data. The MacBook around it is an illustration.</sub></p>
 
 ## Build
 

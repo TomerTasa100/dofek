@@ -31,6 +31,8 @@
 
 ## הווידג'ט
 
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/he/demo-load-still.webp"><img src="docs/images/he/demo-load.webp" alt="הדגמה קצרה: הסמן עוצר על פס הזיכרון ונפתחת רשימה של מה שממלא אותו, ואז סוגרים מנהרה שנשכחה בשתי לחיצות"></picture></p>
+
 <table>
 <tr>
 <td width="44%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/he/widget-dark.png"><img src="docs/images/he/widget-light.png" width="360" alt="הווידג'ט: עומס, זיכרון, דיסק, סוללה, פרויקטים פתוחים ומה שנסגר לאחרונה"></picture></td>
@@ -63,6 +65,8 @@
 ## הסרגל
 
 הסרגל מרחף בקצה המסך, עם עיגול לכל פרויקט וסשן של Claude. המספר בשורת התפריטים הוא כמה מהם מחכים לכם. לחיצה עליו מציגה או מסתירה את הסרגל, ואפשר לגרור את הסרגל לימין המסך, לשמאלו או למעלה.
+
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/he/demo-ask-still.webp"><img src="docs/images/he/demo-ask.webp" alt="הדגמה קצרה: עיגול מקבל טבעת צהובה, ועצירה עליו עם הסמן מראה את השאלה עצמה"></picture></p>
 
 ### מה אומר כל סימן
 
@@ -98,6 +102,8 @@
 
 ### קודם כותבים, אחר כך בוחרים איפה
 
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/he/demo-write-still.webp"><img src="docs/images/he/demo-write.webp" alt="הדגמה קצרה: כותבים פרומפט, דופק מציע את הפרויקט שהוא שייך אליו, ולחיצה פותחת אותו ב-Claude"></picture></p>
+
 <table>
 <tr>
 <td width="46%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/he/prompt-dark.png"><img src="docs/images/he/prompt-light.png" width="360" alt="חלון הפרומפט החדש, עם פרויקט מוצע"></picture></td>
@@ -116,7 +122,7 @@
 </tr>
 </table>
 
-<p align="center"><sub>התמונות של הממשק צוירו על ידי האפליקציה עצמה, עם נתונים מומצאים.</sub></p>
+<p align="center"><sub>הממשק שבתמונות צויר על ידי האפליקציה עצמה, עם נתונים מומצאים. ה-MacBook שמסביב הוא איור.</sub></p>
 
 <a name="build"></a>
 
@@ -127,7 +133,7 @@
 <div dir="ltr">
 
 ```bash
-git clone https://github.com/TomerTasa100/dofek.git
+git clone -b hebrew https://github.com/TomerTasa100/dofek.git
 cd dofek
 ./build.sh
 open Dofek.app
@@ -137,9 +143,9 @@ open Dofek.app
 
 אין פרויקט של Xcode ואין תלויות: הקובץ <code dir="ltr">build.sh</code> מהדר את <code dir="ltr">Sources/&#42;.swift</code> וחותם את האפליקציה בשביל המק שלכם.
 
-<!-- UI-LANGUAGE -->
+הפקודה הזאת מורידה את הגרסה עם הממשק בעברית, שנמצאת בענף <code dir="ltr">hebrew</code>. מי שמעדיפים ממשק באנגלית מורידים בלי <code dir="ltr">-b hebrew</code>. דופק מבדיל בין שאלה למשימה לפי מילים בשפת הממשק, אז כדאי לבחור את השפה שבה אתם כותבים עם Claude.
 
-בהפעלה הראשונה דופק מוסיף את עצמו לפריטי הכניסה של המק. כדי לשנות את זה, לוחצים לחיצה ימנית על הווידג'ט ומכבים את **Open at login**. כדי להסיר את דופק, מכבים את האפשרות הזאת, בוחרים באותו תפריט **Quit Dofek** ומוחקים את התיקייה.
+בהפעלה הראשונה דופק מוסיף את עצמו לפריטי הכניסה של המק. כדי לשנות את זה, לוחצים לחיצה ימנית על הווידג'ט ומכבים את **הפעלה עם הדלקת המק**. כדי להסיר את דופק, מכבים את האפשרות הזאת, בוחרים באותו תפריט **סגירת הווידג'ט** ומוחקים את התיקייה.
 
 <a name="privacy"></a>
 
@@ -232,7 +238,7 @@ $app --rules               # the rules of the reminders, without sending any
 $app --pick-rules          # the rules of the model picker
 $app --compose-rules       # the rules of the new prompt
 $app --demo /tmp/widget    # draws the widget with invented data
-$app --made /tmp/strip     # draws the strip and its cards with invented sessions
+$app --made /tmp/strip     # draws the strip and its cards with invented sessions (English version only)
 ```
 
 </div>
