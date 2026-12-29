@@ -1,34 +1,69 @@
 <p align="center"><img src="docs/images/banner.png" alt="Dofek: your Mac's pulse, and every Claude thread that needs you. The widget and the strip of circles, joined by a heartbeat line"></p>
 
-# Dofek
-
-**Dofek** ("pulse" in Hebrew) is a small native macOS widget with two parts:
-
-- **The widget** sits on the desktop and shows how hard the Mac is working, who holds the memory, and which dev servers, containers and tunnels you left open.
-- **The strip** floats at the edge of the screen, with one circle for every Claude project and session, and tells you which of them needs you and for what.
+<p align="center"><b>English</b> &nbsp;·&nbsp; <a href="README.he.md">עברית</a></p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-dark.png"><img src="docs/images/widget-light.png" height="560" alt="The widget: load, memory, disk, battery, open projects with their servers, and what was closed lately"></picture>
-  &nbsp;&nbsp;
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/project-dark.png"><img src="docs/images/project-light.png" height="560" alt="The strip of circles with the card of one project open, its threads grouped by what they need"></picture>
+  <img src="https://img.shields.io/badge/macOS-15%2B-56AEEB?style=flat-square&labelColor=26262a" alt="macOS 15 or later">
+  <img src="https://img.shields.io/badge/Swift-AppKit-E08A6A?style=flat-square&labelColor=26262a" alt="Swift and AppKit">
+  <img src="https://img.shields.io/badge/dependencies-none-A08FF5?style=flat-square&labelColor=26262a" alt="No dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4CC38A?style=flat-square&labelColor=26262a" alt="MIT license"></a>
 </p>
 
-<p align="center"><sub>Drawn by the app itself with invented data. On the desktop the background is glass, which a picture like this cannot show.</sub></p>
+<p align="center"><b>Dofek</b> ("pulse" in Hebrew) is a small native macOS widget.<br>It shows how hard your Mac is working, what you left open, and which Claude thread waits for you.</p>
+
+<p align="center">
+  <a href="#the-widget">Widget</a> &nbsp;·&nbsp; <a href="#the-strip">Strip</a> &nbsp;·&nbsp; <a href="#build">Build</a> &nbsp;·&nbsp; <a href="#privacy-what-it-reads-and-what-leaves-the-mac">Privacy</a> &nbsp;·&nbsp; <a href="#optional-picking-a-model-and-an-effort">Model picker</a> &nbsp;·&nbsp; <a href="#inside">Inside</a>
+</p>
+
+<p align="center"><img src="docs/images/macbook.png" alt="A MacBook home screen with both parts of Dofek: the widget on the desktop, and the strip of circles at the edge of the screen"></p>
+
+<table>
+<tr>
+<td width="33%" valign="top"><b>See the load</b><br><br>Processor, memory, disk, heat and battery, split by who is using them: Claude, local models, Docker or everything else.</td>
+<td width="33%" valign="top"><b>Close what you forgot</b><br><br>Dev servers, containers and tunnels, grouped by project, with how long each has been open. One click to close.</td>
+<td width="33%" valign="top"><b>Know who waits for you</b><br><br>One circle for every Claude project and session, marked when it has a question, a task or something to read.</td>
+</tr>
+</table>
 
 ## The widget
 
-- **Load:** processor, graphics, heat, battery, and what drains it.
-- **Memory and disk:** split between Claude, local models, Docker and everything else. Rest the pointer on a part to see what is in it.
-- **Open now:** every project with its servers, containers and tunnels, and for how long. Click one to close it. It asks first, and force is always a separate press.
-- **Recently closed:** start containers again, or open the folder.
-- **Colors:** orange is something open for more than a day, or using at least half a core. Red is a tunnel that is open to the internet.
-- **Reminders:** a notification about a tunnel open for more than an hour, or a project open for more than a day.
+<table>
+<tr>
+<td width="44%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-dark.png"><img src="docs/images/widget-light.png" width="360" alt="The widget: load, memory, disk, battery, open projects with their servers, and what was closed lately"></picture></td>
+<td valign="top">
+
+**Load**<br>
+Processor, graphics, heat, battery, and what drains it.
+
+**Memory and disk**<br>
+Split between Claude, local models, Docker and everything else. Rest the pointer on a part to see what is in it.
+
+**Open now**<br>
+Every project with its servers, containers and tunnels, and for how long. Click one to close it. It asks first, and force is always a separate press.
+
+**Recently closed**<br>
+Start containers again, or open the folder.
+
+**Colors**<br>
+Orange is something open for more than a day, or using at least half a core. Red is a tunnel that is open to the internet.
+
+**Reminders**<br>
+A notification about a tunnel open for more than an hour, or a project open for more than a day.
+
+</td>
+</tr>
+</table>
 
 ## The strip
 
-The number in the menu bar is how many sessions and threads wait for you. Click it to show or hide the strip, and drag the strip to the left, right or top of the screen.
+The strip floats at the edge of the screen, with one circle for every Claude project and session. The number in the menu bar is how many of them wait for you. Click it to show or hide the strip, and drag the strip to the left, right or top of the screen.
+
+### What the marks mean
 
 <p align="center"><img src="docs/images/marks.png" alt="Seven circles with their marks: question, to do, unread, working, open, pull request and quiet"></p>
+
+<details>
+<summary>The same as a table</summary>
 
 | Mark | Meaning |
 | --- | --- |
@@ -40,18 +75,40 @@ The number in the menu bar is how many sessions and threads wait for you. Click 
 | Purple badge | An open pull request |
 | No mark | Quiet |
 
-- **Card:** rest the pointer on a circle to see its threads, grouped by what they need, with the request itself first. A click on a line opens it in the Claude app.
-- **Queue:** the gray circle collects everything that waits, from all projects: to answer, to do, to read.
-- **New prompt:** write first, and Dofek suggests where it belongs: a project, a thread, or a new chat. It opens the place in Claude. It never sends the prompt for you.
-- **Arrange:** right-click for the edit mode, to reorder, hide, rename, and change colors and symbols.
-- **Language:** the interface is in English, and so are the words that Dofek looks for when it tells a question from a task.
-- **Self-check:** if an update of Claude changes its files and Dofek cannot read them, the strip says so instead of looking calm.
+</details>
 
-<p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png"><img src="docs/images/queue-light.png" height="420" alt="The queue: everything that waits, grouped into to answer, to do and to read"></picture>
-  &nbsp;&nbsp;
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/prompt-dark.png"><img src="docs/images/prompt-light.png" height="260" alt="The new prompt panel, with a suggested project"></picture>
-</p>
+### Rest the pointer on a circle
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><b>A project</b><br><sub>Its threads, grouped by what they need, with the request itself first. A click on a line opens it in the Claude app.</sub><br><br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/project-dark.png"><img src="docs/images/project-light.png" width="380" alt="The card of one project, its threads grouped by what they need"></picture></td>
+<td width="50%" align="center" valign="top"><b>The queue</b><br><sub>The gray circle collects everything that waits, from all projects: to answer, to do, to read.</sub><br><br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png"><img src="docs/images/queue-light.png" width="380" alt="The queue: everything that waits, grouped into to answer, to do and to read"></picture></td>
+</tr>
+</table>
+
+### Write first, choose the place later
+
+<table>
+<tr>
+<td width="46%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/prompt-dark.png"><img src="docs/images/prompt-light.png" width="360" alt="The new prompt panel, with a suggested project"></picture></td>
+<td valign="top">
+
+**New prompt**<br>
+Dofek suggests where your words belong: a project, a thread, or a new chat. It opens the place in Claude, and never sends the prompt for you.
+
+**Arrange**<br>
+Right-click for the edit mode, to reorder, hide, rename, and change colors and symbols.
+
+**Self-check**<br>
+If an update of Claude changes its files and Dofek cannot read them, the strip says so instead of looking calm.
+
+</td>
+</tr>
+</table>
+
+The interface is in English, and so are the words that Dofek looks for when it tells a question from a task.
+
+<p align="center"><sub>The pictures of the interface were drawn by the app itself, with invented data.</sub></p>
 
 ## Build
 
@@ -102,6 +159,9 @@ To remove it, take the folder out of that list.
 
 ## Inside
 
+<details>
+<summary><b>The source files, and what each one does</b></summary>
+
 | File | What it does |
 | --- | --- |
 | `Probe.swift` | Reads the system's counters, without running commands |
@@ -116,7 +176,10 @@ To remove it, take the folder out of that list.
 | `Compose.swift` | The new prompt and the suggested place |
 | `Picks.swift` | The choice of a model and an effort |
 
-The app also has switches for checking it without touching the desktop:
+</details>
+
+<details>
+<summary><b>Switches for checking the app without touching the desktop</b></summary>
 
 ```bash
 app=Dofek.app/Contents/MacOS/Dofek
@@ -129,6 +192,8 @@ $app --made /tmp/strip     # draws the strip and its cards with invented session
 ```
 
 `--dump`, `--render`, `--details`, `--talks` and `--talk-audit` show your real projects and conversations, so look before you share what they print or draw. `--press` really closes things.
+
+</details>
 
 ## License
 
