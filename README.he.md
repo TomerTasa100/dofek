@@ -135,7 +135,7 @@ open Dofek.app
 
 </div>
 
-אין פרויקט של Xcode ואין תלויות: הקובץ <code dir="ltr">build.sh</code> מהדר את <code dir="ltr">Sources/*.swift</code> וחותם את האפליקציה בשביל המק שלכם.
+אין פרויקט של Xcode ואין תלויות: הקובץ <code dir="ltr">build.sh</code> מהדר את <code dir="ltr">Sources/&#42;.swift</code> וחותם את האפליקציה בשביל המק שלכם.
 
 <!-- UI-LANGUAGE -->
 
@@ -155,11 +155,11 @@ open Dofek.app
 
 - **מוני מערכת:** תהליכים, זיכרון, אנרגיה, דיסק ופורטים פתוחים, ישירות מ-macOS.
 - **שירותי Docker ו-Ollama:** דרך השקע המקומי של Docker והפורט המקומי של Ollama.
-- **הקבצים של Claude, לקריאה בלבד:** רישומי הסשנים ב-<code dir="ltr">~/.claude/sessions</code> וב-<code dir="ltr">~/Library/Application Support/Claude/claude-code-sessions</code>, התמלילים של סשנים פתוחים ב-<code dir="ltr">~/.claude/projects</code>, ואחסון הדפים של האפליקציה (`IndexedDB<code dir="ltr"> ו-</code>Local Storage`), בשביל השמות והמצבים של פרויקטים, שרשורים ושיחות.
+- **הקבצים של Claude, לקריאה בלבד:** רישומי הסשנים ב-<code dir="ltr">&#126;/.claude/sessions</code> וב-<code dir="ltr">&#126;/Library/Application Support/Claude/claude-code-sessions</code>, התמלילים של סשנים פתוחים ב-<code dir="ltr">&#126;/.claude/projects</code>, ואחסון הדפים של האפליקציה (`IndexedDB` ו-<code dir="ltr">Local Storage</code>), בשביל השמות והמצבים של פרויקטים, שרשורים ושיחות.
 
-**יכולת אחת שולחת משהו החוצה.** כשכותבים ב"פרומפט חדש", דופק שואל מודל קטן של Claude לאן הפרומפט שייך, דרך הפקודה `claude<code dir="ltr"> והחשבון שלכם. הוא שולח את מה שכתבתם, ואת שמות הפרויקטים והשרשורים עם שורה קצרה על כל אחד. זה משתמש במעט מהמכסה שלכם. בלי הפקודה </code>claude` שום דבר לא נשלח, ובוחרים את המקום ידנית.
+**יכולת אחת שולחת משהו החוצה.** כשכותבים ב"פרומפט חדש", דופק שואל מודל קטן של Claude לאן הפרומפט שייך, דרך הפקודה `claude` והחשבון שלכם. הוא שולח את מה שכתבתם, ואת שמות הפרויקטים והשרשורים עם שורה קצרה על כל אחד. זה משתמש במעט מהמכסה שלכם. בלי הפקודה `claude` שום דבר לא נשלח, ובוחרים את המקום ידנית.
 
-**מה הוא כותב:** את ההגדרות שלו, ואת התיקייה <code dir="ltr">~/.claude/dofek</code> אם משתמשים בבחירת המודל.
+**מה הוא כותב:** את ההגדרות שלו, ואת התיקייה <code dir="ltr">&#126;/.claude/dofek</code> אם משתמשים בבחירת המודל.
 
 **הרשאות:** התראות, ואם רוצים גם גישה מלאה לדיסק, רק כדי להראות את גודל הפח. כל השאר עובד בלעדיה.
 
@@ -187,7 +187,7 @@ cp -R mods/dofek-picks ~/.claude/mods/
 
 </div>
 
-**שלב 2.** בקובץ <code dir="ltr">~/.claude/settings.json</code>, תחת `env`, מוסיפים את <code dir="ltr">~/.claude/mods/dofek-picks</code> אל `CLAUDE_CODE_PLUGIN_DIRS<code dir="ltr">. בין תיקיות מפריד </code>:`, והתיקייה הזאת צריכה להיות אחרונה, כדי שבחירה ידנית תנצח.
+**שלב 2.** בקובץ <code dir="ltr">&#126;/.claude/settings.json</code>, תחת `env`, מוסיפים את <code dir="ltr">&#126;/.claude/mods/dofek-picks</code> אל <code dir="ltr">CLAUDE_CODE_PLUGIN_DIRS</code>. בין תיקיות מפריד <code dir="ltr">:</code>, והתיקייה הזאת צריכה להיות אחרונה, כדי שבחירה ידנית תנצח.
 
 **שלב 3.** מפעילים את דופק מחדש. סשנים שכבר היו פתוחים יפעלו לפי הבחירה רק אחרי שייטענו שוב.
 
@@ -237,7 +237,7 @@ $app --made /tmp/strip     # draws the strip and its cards with invented session
 
 </div>
 
-המתגים <code dir="ltr">--dump</code>, <code dir="ltr">--render</code>, <code dir="ltr">--details</code>, <code dir="ltr">--talks</code> ו-<code dir="ltr">--talk-audit</code> מציגים את הפרויקטים והשיחות האמיתיים שלכם, אז כדאי להסתכל לפני ששולחים למישהו את מה שהם מדפיסים או מציירים. המתג <code dir="ltr">--press</code> באמת סוגר דברים.
+המתגים <code dir="ltr">&#45;&#45;dump</code>, <code dir="ltr">&#45;&#45;render</code>, <code dir="ltr">&#45;&#45;details</code>, <code dir="ltr">&#45;&#45;talks</code> ו-<code dir="ltr">&#45;&#45;talk-audit</code> מציגים את הפרויקטים והשיחות האמיתיים שלכם, אז כדאי להסתכל לפני ששולחים למישהו את מה שהם מדפיסים או מציירים. המתג <code dir="ltr">&#45;&#45;press</code> באמת סוגר דברים.
 
 </details>
 
