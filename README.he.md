@@ -135,7 +135,7 @@ open Dofek.app
 
 </div>
 
-אין פרויקט של Xcode ואין תלויות: הקובץ `build.sh` מהדר את `Sources/*.swift` וחותם את האפליקציה בשביל המק שלכם.
+אין פרויקט של Xcode ואין תלויות: הקובץ <code dir="ltr">build.sh</code> מהדר את <code dir="ltr">Sources/*.swift</code> וחותם את האפליקציה בשביל המק שלכם.
 
 <!-- UI-LANGUAGE -->
 
@@ -155,11 +155,11 @@ open Dofek.app
 
 - **מוני מערכת:** תהליכים, זיכרון, אנרגיה, דיסק ופורטים פתוחים, ישירות מ-macOS.
 - **שירותי Docker ו-Ollama:** דרך השקע המקומי של Docker והפורט המקומי של Ollama.
-- **הקבצים של Claude, לקריאה בלבד:** רישומי הסשנים ב-`~/.claude/sessions` וב-`~/Library/Application Support/Claude/claude-code-sessions`, התמלילים של סשנים פתוחים ב-`~/.claude/projects`, ואחסון הדפים של האפליקציה (`IndexedDB` ו-`Local Storage`), בשביל השמות והמצבים של פרויקטים, שרשורים ושיחות.
+- **הקבצים של Claude, לקריאה בלבד:** רישומי הסשנים ב-<code dir="ltr">~/.claude/sessions</code> וב-<code dir="ltr">~/Library/Application Support/Claude/claude-code-sessions</code>, התמלילים של סשנים פתוחים ב-<code dir="ltr">~/.claude/projects</code>, ואחסון הדפים של האפליקציה (`IndexedDB<code dir="ltr"> ו-</code>Local Storage`), בשביל השמות והמצבים של פרויקטים, שרשורים ושיחות.
 
-**יכולת אחת שולחת משהו החוצה.** כשכותבים ב"פרומפט חדש", דופק שואל מודל קטן של Claude לאן הפרומפט שייך, דרך הפקודה `claude` והחשבון שלכם. הוא שולח את מה שכתבתם, ואת שמות הפרויקטים והשרשורים עם שורה קצרה על כל אחד. זה משתמש במעט מהמכסה שלכם. בלי הפקודה `claude` שום דבר לא נשלח, ובוחרים את המקום ידנית.
+**יכולת אחת שולחת משהו החוצה.** כשכותבים ב"פרומפט חדש", דופק שואל מודל קטן של Claude לאן הפרומפט שייך, דרך הפקודה `claude<code dir="ltr"> והחשבון שלכם. הוא שולח את מה שכתבתם, ואת שמות הפרויקטים והשרשורים עם שורה קצרה על כל אחד. זה משתמש במעט מהמכסה שלכם. בלי הפקודה </code>claude` שום דבר לא נשלח, ובוחרים את המקום ידנית.
 
-**מה הוא כותב:** את ההגדרות שלו, ואת התיקייה `~/.claude/dofek` אם משתמשים בבחירת המודל.
+**מה הוא כותב:** את ההגדרות שלו, ואת התיקייה <code dir="ltr">~/.claude/dofek</code> אם משתמשים בבחירת המודל.
 
 **הרשאות:** התראות, ואם רוצים גם גישה מלאה לדיסק, רק כדי להראות את גודל הפח. כל השאר עובד בלעדיה.
 
@@ -174,7 +174,7 @@ open Dofek.app
 <td width="46%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/he/picker-dark.png"><img src="docs/images/he/picker-light.png" width="360" alt="כרטיס של פרויקט עם כפתורים למודל ולמאמץ"></picture></td>
 <td valign="top">
 
-עם התוסף שבתיקייה [`mods/dofek-picks`](mods/dofek-picks), הכרטיסים מקבלים גם כפתורים שבוחרים מודל ומאמץ לפרויקט, לשרשור או לסשן שרץ על המק הזה. בלי התוסף הכפתורים לא מוצגים.
+עם התוסף שבתיקייה [<code dir="ltr">mods/dofek-picks</code>](mods/dofek-picks), הכרטיסים מקבלים גם כפתורים שבוחרים מודל ומאמץ לפרויקט, לשרשור או לסשן שרץ על המק הזה. בלי התוסף הכפתורים לא מוצגים.
 
 **שלב 1.** מעתיקים את התוסף:
 
@@ -187,7 +187,7 @@ cp -R mods/dofek-picks ~/.claude/mods/
 
 </div>
 
-**שלב 2.** בקובץ `~/.claude/settings.json`, תחת `env`, מוסיפים את `~/.claude/mods/dofek-picks` אל `CLAUDE_CODE_PLUGIN_DIRS`. בין תיקיות מפריד `:`, והתיקייה הזאת צריכה להיות אחרונה, כדי שבחירה ידנית תנצח.
+**שלב 2.** בקובץ <code dir="ltr">~/.claude/settings.json</code>, תחת `env`, מוסיפים את <code dir="ltr">~/.claude/mods/dofek-picks</code> אל `CLAUDE_CODE_PLUGIN_DIRS<code dir="ltr">. בין תיקיות מפריד </code>:`, והתיקייה הזאת צריכה להיות אחרונה, כדי שבחירה ידנית תנצח.
 
 **שלב 3.** מפעילים את דופק מחדש. סשנים שכבר היו פתוחים יפעלו לפי הבחירה רק אחרי שייטענו שוב.
 
@@ -206,17 +206,17 @@ cp -R mods/dofek-picks ~/.claude/mods/
 
 | קובץ | מה הוא עושה |
 | --- | --- |
-| `Probe.swift` | קורא את מוני המערכת, בלי להריץ פקודות |
-| `Collector.swift` | מחליט מה שייך ל-Claude, למודלים, ל-Docker ולכל פרויקט |
-| `Closer.swift` | סוגר ומפעיל |
-| `WidgetView.swift`, `Detail.swift` | מציירים את הווידג'ט ואת כרטיסי הפירוט |
-| `Notifier.swift` | תזכורות על מה שנשכח |
-| `Talks.swift` | קורא את הסשנים ומחליט מה כל אחד צריך |
-| `Vault.swift` | קורא את אחסון הדפים של Claude: ‏LevelDB, ‏Snappy וערכי V8 |
-| `Strip.swift`, `Tree.swift`, `Panels.swift` | הסרגל, הכרטיסים שלו והעריכה |
-| `Looks.swift` | סמלים, צבעים, והסדר שנקבע ידנית |
-| `Compose.swift` | הפרומפט החדש והמקום המוצע |
-| `Picks.swift` | בחירת המודל והמאמץ |
+| <code dir="ltr">Probe.swift</code> | קורא את מוני המערכת, בלי להריץ פקודות |
+| <code dir="ltr">Collector.swift</code> | מחליט מה שייך ל-Claude, למודלים, ל-Docker ולכל פרויקט |
+| <code dir="ltr">Closer.swift</code> | סוגר ומפעיל |
+| <code dir="ltr">WidgetView.swift</code>, <code dir="ltr">Detail.swift</code> | מציירים את הווידג'ט ואת כרטיסי הפירוט |
+| <code dir="ltr">Notifier.swift</code> | תזכורות על מה שנשכח |
+| <code dir="ltr">Talks.swift</code> | קורא את הסשנים ומחליט מה כל אחד צריך |
+| <code dir="ltr">Vault.swift</code> | קורא את אחסון הדפים של Claude: ‏LevelDB, ‏Snappy וערכי V8 |
+| <code dir="ltr">Strip.swift</code>, <code dir="ltr">Tree.swift</code>, <code dir="ltr">Panels.swift</code> | הסרגל, הכרטיסים שלו והעריכה |
+| <code dir="ltr">Looks.swift</code> | סמלים, צבעים, והסדר שנקבע ידנית |
+| <code dir="ltr">Compose.swift</code> | הפרומפט החדש והמקום המוצע |
+| <code dir="ltr">Picks.swift</code> | בחירת המודל והמאמץ |
 
 </details>
 
@@ -237,7 +237,7 @@ $app --made /tmp/strip     # draws the strip and its cards with invented session
 
 </div>
 
-המתגים `--dump`, `--render`, `--details`, `--talks` ו-`--talk-audit` מציגים את הפרויקטים והשיחות האמיתיים שלכם, אז כדאי להסתכל לפני ששולחים למישהו את מה שהם מדפיסים או מציירים. המתג `--press` באמת סוגר דברים.
+המתגים <code dir="ltr">--dump</code>, <code dir="ltr">--render</code>, <code dir="ltr">--details</code>, <code dir="ltr">--talks</code> ו-<code dir="ltr">--talk-audit</code> מציגים את הפרויקטים והשיחות האמיתיים שלכם, אז כדאי להסתכל לפני ששולחים למישהו את מה שהם מדפיסים או מציירים. המתג <code dir="ltr">--press</code> באמת סוגר דברים.
 
 </details>
 
