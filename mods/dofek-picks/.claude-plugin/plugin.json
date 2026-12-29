@@ -1,0 +1,5 @@
+{
+  "name": "dofek-picks",
+  "version": "0.1.0",
+  "description": "Applies the model and effort picked by hand in the Dofek widget to this Mac's sessions; without a pick nothing changes"
+}
