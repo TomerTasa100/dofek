@@ -37,7 +37,7 @@ struct Detail {
 
     // MARK: Apps
 
-    private static let system = "macOS ושירותי מערכת"
+    private static let system = "macOS and system services"
 
     private static func color(_ app: String) -> NSColor { app == "Claude" ? Ink.claude : app == "Docker" ? Ink.docker : Ink.other }
 
@@ -50,31 +50,31 @@ struct Detail {
         let top = all.first?.size ?? 1
         // Everything too small to name still counts, or the lines would not add up to the total.
         return all.map { Line(name: $0.name, value: text($0.size), share: $0.size / top, color: $0.color) }
-            + (small >= least && !all.isEmpty ? [Line(name: "כל השאר ביחד", value: text(small), share: min(1, small / top))] : [])
+            + (small >= least && !all.isEmpty ? [Line(name: "Everything else together", value: text(small), share: min(1, small / top))] : [])
     }
 
     private static func cpu(_ s: Snapshot) -> Detail {
         let busy = s.cores.reduce(0, +)
         let lines = ranked(s.apps, by: \.cores, least: 0.05, rest: busy - s.apps.map(\.cores).reduce(0, +)) { String(format: "%.1f", max(0.1, $0)) }
-        return Detail(title: "מי מעסיק את המעבד", value: "\(String(format: "%.1f", busy)) מתוך \(s.cores.count) ליבות", groups: [Group(lines: lines)],
-                      notes: lines.isEmpty ? ["שום דבר לא מעסיק אותו כרגע"] : ["המספרים הם ליבות: 1.0 פירושו ליבה שלמה"])
+        return Detail(title: "What keeps the CPU busy", value: "\(String(format: "%.1f", busy)) of \(s.cores.count) cores", groups: [Group(lines: lines)],
+                      notes: lines.isEmpty ? ["Nothing keeps it busy right now"] : ["The numbers are cores: 1.0 is one whole core"])
     }
 
     private static func power(_ s: Snapshot) -> Detail {
-        let lines = ranked(s.apps, by: \.watts, least: 0.05, rest: 0) { String(format: "%.1f ואט", max(0.1, $0)) }
-        return Detail(title: "מי צורך חשמל", groups: [Group(lines: lines)],
-                      notes: (lines.isEmpty ? ["שום אפליקציה לא צורכת הרבה כרגע"] : []) + ["לפי עבודת המעבד בלבד, בלי המסך והמעבד הגרפי"])
+        let lines = ranked(s.apps, by: \.watts, least: 0.05, rest: 0) { String(format: "%.1f W", max(0.1, $0)) }
+        return Detail(title: "What uses power", groups: [Group(lines: lines)],
+                      notes: (lines.isEmpty ? ["No app uses much right now"] : []) + ["By CPU work only, without the screen and the GPU"])
     }
 
     private static func memory(_ s: Snapshot, all: Bool) -> Detail {
         let known = min(s.usedMemory, s.claudeMemory + s.modelMemory + s.dockerMemory)
         var apps = s.apps.filter { all || $0.name != "Claude" && $0.name != "Docker" }
-        if all, s.modelMemory > 0 { apps.append(AppUse(name: "מודלים", memory: s.modelMemory)) }
+        if all, s.modelMemory > 0 { apps.append(AppUse(name: "Models", memory: s.modelMemory)) }
         let total = Double(all ? s.usedMemory : s.usedMemory - known)
         var lines = ranked(apps, by: { Double($0.memory) }, least: 50_000_000, rest: total - apps.map { Double($0.memory) }.reduce(0, +)) { gigabytes(UInt64($0)) }
-        for i in lines.indices where lines[i].name == "מודלים" { lines[i].color = Ink.models }
-        if s.otherOllama { for i in lines.indices where lines[i].name == system { lines[i].name = "macOS, משתמשים אחרים ושירותי מערכת" } }
-        return Detail(title: all ? "מי תופס את הזיכרון" : "שאר הזיכרון", value: gigabytes(UInt64(total)), groups: [Group(lines: lines)])
+        for i in lines.indices where lines[i].name == "Models" { lines[i].color = Ink.models }
+        if s.otherOllama { for i in lines.indices where lines[i].name == system { lines[i].name = "macOS, other users and system services" } }
+        return Detail(title: all ? "What fills the memory" : "Other memory", value: gigabytes(UInt64(total)), groups: [Group(lines: lines)])
     }
 
     // MARK: Claude
@@ -84,9 +84,9 @@ struct Detail {
         let now = Date()
         let rows = s.sessionList.map { u -> Row in
             let quiet = u.info.map { now.timeIntervalSince($0.since) } ?? u.age
-            let line = Line(name: u.info.flatMap(name) ?? "שיחה בלי שם", note: u.isWorking ? "עובדת עכשיו" : "לפני " + duration(max(60, quiet)),
+            let line = Line(name: u.info.flatMap(name) ?? "Unnamed session", note: u.isWorking ? "working now" : duration(max(60, quiet)) + " ago",
                             value: gigabytes(u.memory), color: Ink.claude, isActive: u.isWorking)
-            return Row(line: line, project: u.project ?? "בלי פרויקט", recency: u.isWorking ? -1 : quiet)
+            return Row(line: line, project: u.project ?? "No project", recency: u.isWorking ? -1 : quiet)
         }.sorted { $0.recency < $1.recency }
         // Projects in the order of their latest conversation, so the forgotten ones sink to the bottom.
         let shown = rows.prefix(26)
@@ -97,18 +97,18 @@ struct Detail {
         }
         let inSessions = s.sessionList.map(\.memory).reduce(0, +)
         if s.claudeMemory > inSessions + 50_000_000 {
-            groups.append(Group(title: "מחוץ לשיחות", lines: [Line(name: "האפליקציה של Claude", value: gigabytes(s.claudeMemory - inSessions), color: Ink.claude)]))
+            groups.append(Group(title: "Outside the sessions", lines: [Line(name: "The Claude app", value: gigabytes(s.claudeMemory - inSessions), color: Ink.claude)]))
         }
-        var notes = rows.isEmpty ? ["אין שיחות פתוחות"] : ["הזמן נספר מהפעילות האחרונה בשיחה", "שיחות סוגרים מתוך האפליקציה של Claude"]
-        if rows.count > shown.count { notes.insert("ועוד \(rows.count - shown.count) שיחות ישנות יותר", at: 0) }
-        return Detail(title: "שיחות Claude Code", value: gigabytes(s.claudeMemory), groups: groups, notes: notes, width: 400)
+        var notes = rows.isEmpty ? ["No open sessions"] : ["Time is counted from the last activity in the session", "Sessions are closed in the Claude app"]
+        if rows.count > shown.count { notes.insert("And \(rows.count - shown.count) older sessions", at: 0) }
+        return Detail(title: "Claude Code sessions", value: gigabytes(s.claudeMemory), groups: groups, notes: notes, width: 400)
     }
 
     // MARK: Models and Docker
 
     private static func models(_ s: Snapshot) -> Detail {
-        Detail(title: "מודלים", value: s.modelMemory > 0 ? gigabytes(s.modelMemory) : "", groups: [Group(lines: s.models.map { Line(name: $0.title, value: $0.detail, color: Ink.models) })],
-               notes: s.models.isEmpty ? ["אין מודל טעון"] : [])
+        Detail(title: "Models", value: s.modelMemory > 0 ? gigabytes(s.modelMemory) : "", groups: [Group(lines: s.models.map { Line(name: $0.title, value: $0.detail, color: Ink.models) })],
+               notes: s.models.isEmpty ? ["No model is loaded"] : [])
     }
 
     private static func docker(_ s: Snapshot) -> Detail {
@@ -118,17 +118,17 @@ struct Detail {
         var groups: [Group] = []
         for c in list.prefix(14) {
             let line = Line(name: c.name, note: c.cores >= 0.05 ? coresText(max(0.1, c.cores)) : "", value: gigabytes(c.memory), share: Double(c.memory) / top, color: Ink.docker, isActive: c.cores >= 0.5)
-            let title = c.project == c.name ? "קונטיינרים בודדים" : c.project
+            let title = c.project == c.name ? "Single containers" : c.project
             if let i = groups.firstIndex(where: { $0.title == title }) { groups[i].lines.append(line) } else { groups.append(Group(title: title, lines: [line])) }
         }
         if engine > 50_000_000 {
-            groups.append(Group(title: list.isEmpty ? "" : "מחוץ לקונטיינרים", lines: [Line(name: "המנוע של Docker", value: gigabytes(engine), share: Double(engine) / top)]))
+            groups.append(Group(title: list.isEmpty ? "" : "Outside the containers", lines: [Line(name: "The Docker engine", value: gigabytes(engine), share: Double(engine) / top)]))
         }
         var notes: [String] = []
-        if !s.dockerRunning { notes = ["הפרטים מגיעים מ-Docker, והוא לא עונה כרגע"] }
-        else if list.isEmpty { notes = ["אין קונטיינרים פועלים"] }
-        else if list.count > 14 { notes = ["ועוד \(list.count - 14) קונטיינרים קטנים יותר"] }
-        return Detail(title: "Docker\u{200F} בזיכרון", value: gigabytes(s.dockerMemory), groups: groups, notes: notes)
+        if !s.dockerRunning { notes = ["The details come from Docker, and it does not answer now"] }
+        else if list.isEmpty { notes = ["No containers are running"] }
+        else if list.count > 14 { notes = ["And \(list.count - 14) smaller containers"] }
+        return Detail(title: "Docker in memory", value: gigabytes(s.dockerMemory), groups: groups, notes: notes)
     }
 
     // MARK: Disk
@@ -140,30 +140,30 @@ struct Detail {
 
     private static func disk(_ s: Snapshot, all: Bool) -> Detail {
         let d = s.disk, docker = d.docker ?? 0, trash = d.trash ?? 0, used = d.total - d.free
-        var rows = [("קבצים ואפליקציות", "", max(0, d.files - docker - trash), Ink.other), ("מערכת macOS", "", d.system, Ink.other), ("זיכרון חילוף", "", d.swap, Ink.other)]
-        if all { rows += [("הנתונים של Docker", "", docker, Ink.docker), ("פח", "", trash, Ink.trash)] }
+        var rows = [("Files and apps", "", max(0, d.files - docker - trash), Ink.other), ("macOS", "", d.system, Ink.other), ("Swap", "", d.swap, Ink.other)]
+        if all { rows += [("Docker's data", "", docker, Ink.docker), ("Trash", "", trash, Ink.trash)] }
         // Space macOS frees by itself is counted as free above but still sits inside the volumes.
         let spare = d.files + d.system + d.swap - used
-        var notes = spare > 1_000_000_000 ? ["מתוך זה \(diskText(spare)) המק מפנה לבד כשצריך"] : []
-        if d.trash == nil { notes.append("גודל הפח כלול בקבצים, כי אין הרשאה למדוד אותו") }
-        notes.append("מתעדכן כל רבע שעה")
-        return Detail(title: all ? "מה תופס את הדיסק" : "שאר הדיסק", value: all ? "\(diskText(used)) מתוך \(diskText(d.total))" : diskText(used - docker - trash),
+        var notes = spare > 1_000_000_000 ? ["macOS frees \(diskText(spare)) of this by itself when needed"] : []
+        if d.trash == nil { notes.append("The Trash is counted with the files: no access to measure it") }
+        notes.append("Updated every 15 minutes")
+        return Detail(title: all ? "What fills the disk" : "Other disk space", value: all ? "\(diskText(used)) of \(diskText(d.total))" : diskText(used - docker - trash),
                       groups: [Group(lines: scaled(rows))], notes: notes)
     }
 
     private static func dockerDisk(_ s: Snapshot) -> Detail {
-        guard let d = s.disk.dockerParts else { return Detail(title: "Docker\u{200F} בדיסק", notes: ["הפרטים מגיעים מ-Docker, והוא לא עונה כרגע"]) }
-        let parts = scaled([("תמונות", "", d.images, Ink.docker), ("מטמון בנייה", "", d.cache, Ink.docker),
-                            ("נתונים שמורים", "", d.volumes, Ink.docker), ("קונטיינרים", "", d.containers, Ink.docker)])
+        guard let d = s.disk.dockerParts else { return Detail(title: "Docker on disk", notes: ["The details come from Docker, and it does not answer now"]) }
+        let parts = scaled([("Images", "", d.images, Ink.docker), ("Build cache", "", d.cache, Ink.docker),
+                            ("Volumes", "", d.volumes, Ink.docker), ("Containers", "", d.containers, Ink.docker)])
         var groups = [Group(lines: parts)]
         let big = d.biggest.filter { $0.size > 50_000_000 }
-        if !big.isEmpty { groups.append(Group(title: "התמונות הגדולות", lines: big.map { Line(name: $0.name, value: diskText($0.size)) })) }
-        return Detail(title: "Docker\u{200F} בדיסק", value: diskText(s.disk.docker ?? 0), groups: groups,
-                      notes: (d.spareCache > 500_000_000 ? ["ניקוי מטמון הבנייה יפנה \(diskText(d.spareCache))"] : []) + ["מתעדכן כל רבע שעה"])
+        if !big.isEmpty { groups.append(Group(title: "The largest images", lines: big.map { Line(name: $0.name, value: diskText($0.size)) })) }
+        return Detail(title: "Docker on disk", value: diskText(s.disk.docker ?? 0), groups: groups,
+                      notes: (d.spareCache > 500_000_000 ? ["Clearing the build cache would free \(diskText(d.spareCache))"] : []) + ["Updated every 15 minutes"])
     }
 }
 
-/// Draws a Detail with the same type, colors and right-to-left order as the widget.
+/// Draws a Detail with the same type and colors as the widget.
 final class DetailView: InkView {
     var detail = Detail(title: "") { didSet { needsDisplay = true } }
     private let margin: CGFloat = 16
@@ -174,8 +174,8 @@ final class DetailView: InkView {
     private func arrange() -> CGFloat {
         let d = detail, left = margin, right = d.width - margin
         var y: CGFloat = 13
-        let used = text(d.value, Self.digits(12), .secondaryLabelColor, left: left, y: y + 1, max: 170)
-        text(d.title, .systemFont(ofSize: 13, weight: .semibold), .labelColor, right: right, y: y, max: right - left - used - 10)
+        let used = text(d.value, Self.digits(12), .secondaryLabelColor, right: right, y: y + 1, max: 170)
+        text(d.title, .systemFont(ofSize: 13, weight: .semibold), .labelColor, left: left, y: y, max: right - left - used - 10)
         y += 25
         // Numbers line up with each other down the whole card, and so do the notes beside them.
         let was = drawing, all = d.groups.flatMap(\.lines)
@@ -186,25 +186,25 @@ final class DetailView: InkView {
         for g in d.groups where !g.lines.isEmpty {
             if !g.title.isEmpty {
                 y += 5
-                text(g.title, .systemFont(ofSize: 11, weight: .semibold), Ink.note, right: right, y: y, max: right - left)
+                text(g.title, .systemFont(ofSize: 11, weight: .semibold), Ink.note, left: left, y: y, max: right - left)
                 y += 19
             }
             for l in g.lines {
                 if drawing, l.share > 0 {
                     let w = max(3, (right - left) * CGFloat(min(1, l.share)))
                     fill(NSRect(x: left, y: y + 19, width: right - left, height: 3), 1.5, Ink.track.withAlphaComponent(0.06))
-                    fill(NSRect(x: right - w, y: y + 19, width: w, height: 3), 1.5, l.color)
+                    fill(NSRect(x: left, y: y + 19, width: w, height: 3), 1.5, l.color)
                 }
-                text(l.value, Self.digits(12), .secondaryLabelColor, right: left + values, y: y + 1, max: 200)
-                text(l.note, Self.digits(11), l.isActive ? Ink.busy : Ink.note, right: left + values + 12 + notes, y: y + 2, max: 110)
-                let edge = left + values + 12 + (notes > 0 ? notes + 12 : 0)
-                text(l.name, .systemFont(ofSize: 12.5, weight: l.isActive ? .semibold : .regular), .labelColor, right: right, y: y, max: right - edge)
+                text(l.value, Self.digits(12), .secondaryLabelColor, right: right, y: y + 1, max: 200)
+                text(l.note, Self.digits(11), l.isActive ? Ink.busy : Ink.note, right: right - values - 12, y: y + 2, max: 110)
+                let edge = right - values - 12 - (notes > 0 ? notes + 12 : 0)
+                text(l.name, .systemFont(ofSize: 12.5, weight: l.isActive ? .semibold : .regular), .labelColor, left: left, y: y, max: edge - left)
                 y += l.share > 0 ? 29 : 22
             }
         }
         if !d.notes.isEmpty {
             y += 5
-            for n in d.notes { text(n, Self.digits(11), Ink.note, right: right, y: y, max: right - left); y += 17 }
+            for n in d.notes { text(n, Self.digits(11), Ink.note, left: left, y: y, max: right - left); y += 17 }
         }
         return y + 9
     }

@@ -30,6 +30,7 @@ enum Diagnostics {
         if let path = value("--demo") { let d = demo(); render(d.0, closed: d.1, to: path); return true }
         if let id = value("--press") { press(id); return true }
         if let path = value("--talks") { talks(path); return true }
+        if let path = value("--made") { _ = NSApplication.shared; pictures(path); return true }
         if arguments.contains("--talk-audit") { for a in TalkBook().audit() { print(a.verdict.padding(toLength: 12, withPad: " ", startingAt: 0), a.title.prefix(34), "|", a.ask.prefix(110)) }; return true }
         if arguments.contains("--talk-load") { talkLoad(); return true }
         if let i = arguments.firstIndex(of: "--talk-watch") { talkWatch(arguments.count > i + 1 ? Double(arguments[i + 1]) ?? 60 : 60); return true }
@@ -87,22 +88,22 @@ enum Diagnostics {
         session("kid", need: "send the file", kid); expect("something is to be done", "top:done(kid:chore)")
         session("kid", need: "send the file", said: "Fine.\n\nWhich file?", kid); expect("something is to be done, and it ends with a question", "top:done(kid:chore)")
         session("kid", need: "the color", said: "Fine.\n\nWhich color?", kid); expect("the need says little, and it ends with a question", "top:done(kid:question)")
-        session("kid", need: "כשהקובץ של דנה יגיע, כתוב לי", kid); expect("it waits for something else", "top:done(kid:left)")
+        session("kid", need: "When the file from Dana arrives, tell me", kid); expect("it waits for something else", "top:done(kid:left)")
         session("kid", need: "send the file", tool: ("mcp__x__wrap_up", ["ask": "Which?"]), kid); expect("it asks with a card", "top:done(kid:question)")
         session("kid", need: "send the file", tool: ("mcp__x__wrap_up", ["recap": "Done"]), kid); expect("a recap is not a question", "top:done(kid:chore)")
-        session("kid", need: "לאשר את הנוסח", kid); expect("it needs an approval", "top:done(kid:question)")
+        session("kid", need: "Approve the wording", kid); expect("it needs an approval", "top:done(kid:question)")
         expect("marked as handled", "", handled: ["kid": "\(turn)"])
-        session("kid", need: "לאשר שוב", kid); expect("it asks again", "top:done(kid:question)", handled: ["kid": "\(turn - 1)"])
-        session("kid", need: "לאשר", tool: ("mcp__x__set_thread_resolved", ["resolved": true]), kid); expect("it closed itself", "")
-        session("kid", need: "לאשר", hours: 30, kid); expect("asked yesterday, never opened", "top:done(kid:question)")
-        session("kid", need: "לאשר", hours: 30, seen: 20, kid); expect("asked yesterday, seen and left", "top:done(kid:left)")
-        session("kid", need: "לאשר", hours: 5, seen: 4, kid); expect("asked today, seen", "top:done(kid:question)")
-        session("kid", need: "לאשר", hours: 80, kid); expect("more than three days ago", "")
+        session("kid", need: "Approve again", kid); expect("it asks again", "top:done(kid:question)", handled: ["kid": "\(turn - 1)"])
+        session("kid", need: "Approve", tool: ("mcp__x__set_thread_resolved", ["resolved": true]), kid); expect("it closed itself", "")
+        session("kid", need: "Approve", hours: 30, kid); expect("asked yesterday, never opened", "top:done(kid:question)")
+        session("kid", need: "Approve", hours: 30, seen: 20, kid); expect("asked yesterday, seen and left", "top:done(kid:left)")
+        session("kid", need: "Approve", hours: 5, seen: 4, kid); expect("asked today, seen", "top:done(kid:question)")
+        session("kid", need: "Approve", hours: 80, kid); expect("more than three days ago", "")
         status("busy"); expect("it was answered and works", "top:done(kid:working)")
         status("permission"); expect("it stops in the middle to ask", "top:done(kid:question)")
-        status("idle"); session("kid", need: "לאשר", stale: true, kid); expect("the summary is of an earlier turn", "")
-        status(nil); session("kid", kid); session("grandkid", need: "לאשר", ["spawnedFrom": ["sessionId": "kid"]]); expect("a sub-session of a sub-session asks", "top:done(kid:done(grandkid:question))")
-        session("grandkid", need: "לאשר", ["spawnedFrom": ["sessionId": "kid"], "isArchived": true]); expect("archived", "")
+        status("idle"); session("kid", need: "Approve", stale: true, kid); expect("the summary is of an earlier turn", "")
+        status(nil); session("kid", kid); session("grandkid", need: "Approve", ["spawnedFrom": ["sessionId": "kid"]]); expect("a sub-session of a sub-session asks", "top:done(kid:done(grandkid:question))")
+        session("grandkid", need: "Approve", ["spawnedFrom": ["sessionId": "kid"], "isArchived": true]); expect("archived", "")
         session("run1", hours: 30, ["scheduledTaskId": "t", "unansweredAsk": ["toolName": "Edit"]]); session("run2", ["scheduledTaskId": "t", "unansweredAsk": ["toolName": "Edit"]])
         expect("two runs of a daily task stopped on an approval", "run2:left")
         try? files.removeItem(atPath: records); try! files.createDirectory(atPath: records, withIntermediateDirectories: true)
@@ -112,11 +113,11 @@ enum Diagnostics {
             let path = "\(words)/\(id).jsonl", first = #"{"type":"system","content":"Project: \"Q\" (id: `chan_1`)"# + (thread.isEmpty ? "" : " https://claude.ai/code/project/chan_1?thread=\(thread)") + #""}"#
             try! (Data(first.utf8) + [10] + files.contents(atPath: path)!).write(to: URL(fileURLWithPath: path))
         }
-        threadSession("t1", hours: 400); threadSession("t2", need: "לאשר", hours: 3)
+        threadSession("t1", hours: 400); threadSession("t2", need: "Approve", hours: 3)
         expect("threads of one project, old ones too", "PROJECT:done(t2:question t1:done)")
         threadSession("t3", hours: 6, of: "cmsg_9"); threadSession("t4", hours: 2, of: "cmsg_9")
         expect("two sessions of one thread", "PROJECT:done(t2:question t4:done(t3:done) t1:done)")
-        threadSession("t3", need: "לאשר", hours: 6, of: "cmsg_9"); expect("the earlier one asked, and the thread went on", "PROJECT:done(t2:question t4:done(t3:done) t1:done)")
+        threadSession("t3", need: "Approve", hours: 6, of: "cmsg_9"); expect("the earlier one asked, and the thread went on", "PROJECT:done(t2:question t4:done(t3:done) t1:done)")
         session("code", need: "the size", said: "Which one?"); expect("projects first, then Claude Code", "PROJECT:done(t2:question t4:done(t3:done) t1:done) code:question")
 
         // What the app's own lists add.
@@ -129,17 +130,17 @@ enum Diagnostics {
             shelf.projects = ["chan_1": Shelf.Project(id: "chan_1", readAt: now, threads: threads)]
         }
         let pull = Request(url: "https://github.com/a/b/pull/1", number: 1, repo: "b", title: "t")
-        page([cloud("c1", "needs_input", ask: "לאשר"), cloud("c2", "idle"), cloud("c3", "archived"), cloud("c4", "resolved", unread: true)]); expect("cloud threads: one asks, an archived one is gone", "PROJECT:done(c1:question c2:done c4:done)")
+        page([cloud("c1", "needs_input", ask: "Approve"), cloud("c2", "idle"), cloud("c3", "archived"), cloud("c4", "resolved", unread: true)]); expect("cloud threads: one asks, an archived one is gone", "PROJECT:done(c1:question c2:done c4:done)")
         page([cloud("c1", "needs_input", ask: "send the file")]); expect("a cloud thread waits for something to be done", "PROJECT:done(c1:chore)")
         page([cloud("c1", "needs_input")]); expect("it waits, and nobody knows for what", "PROJECT:done(c1:left)")
         page([cloud("c1", "needs_input", unread: true)]); expect("the same, and it was not read", "PROJECT:done(c1:unread)")
         expect("and once it was closed here", "PROJECT:done(c1:done+shut)", handled: ["c1": "x"])
         page([cloud("c1", "needs_input", ask: "when the file arrives, tell me")]); expect("it waits for something else", "PROJECT:done(c1:left)")
-        page([cloud("c1", "needs_input", ask: "לאשר", hours: 30)]); expect("asked yesterday and was read", "PROJECT:done(c1:left)")
-        page([cloud("c1", "needs_input", ask: "לאשר", unread: true, hours: 30)]); expect("asked yesterday and was not read", "PROJECT:done(c1:question)")
+        page([cloud("c1", "needs_input", ask: "Approve", hours: 30)]); expect("asked yesterday and was read", "PROJECT:done(c1:left)")
+        page([cloud("c1", "needs_input", ask: "Approve", unread: true, hours: 30)]); expect("asked yesterday and was not read", "PROJECT:done(c1:question)")
         page([cloud("c1", "needs_input", ask: "send the file", unread: true)]); expect("unread, and something is to be done", "PROJECT:done(c1:chore)")
         expect("and still after it was opened from the strip", "PROJECT:done(c1:chore)", seen: ["c1": "x"])
-        page([cloud("c1", "needs_input", ask: "לאשר")]); expect("a question that was opened still waits", "PROJECT:done(c1:question)", seen: ["c1": "x"])
+        page([cloud("c1", "needs_input", ask: "Approve")]); expect("a question that was opened still waits", "PROJECT:done(c1:question)", seen: ["c1": "x"])
         page([cloud("c1", "idle", unread: true), cloud("c2", "idle", working: true)]); expect("one unread, one works", "PROJECT:done(c1:unread c2:working)")
         expect("the unread one was handled", "PROJECT:done(c2:working c1:done)", handled: ["c1": "x"])
         page([cloud("c1", "idle")], unread: true); expect("unread in the project's own chat", "PROJECT:unread(c1:done)")
@@ -167,14 +168,14 @@ enum Diagnostics {
             print(got == want ? "ok  " : "FAIL", name, "->", got, got == want ? "" : "  wanted \(want)")
         }
         shelf = Shelf()
-        session("s", need: "לאשר"); shut("closed here, and has no circle any more", ["s:לאשר"], handled: ["s": "\(turn)"])
+        session("s", need: "Approve"); shut("closed here, and has no circle any more", ["s:Approve"], handled: ["s": "\(turn)"])
         shut("not closed", [], handled: [:]); shut("an earlier question was closed", [], handled: ["s": "\(turn - 1)"])
-        session("s", need: "לאשר", hours: 24 * 9); shut("closed here nine days ago", ["s:לאשר"], handled: ["s": "\(turn)"])
-        session("s", need: "לאשר", tool: ("mcp__x__set_thread_resolved", ["resolved": true])); shut("and it closed itself since", [], handled: ["s": "\(turn)"])
-        session("s", need: "לאשר", ["isArchived": true]); shut("archived in Claude", [], handled: ["s": "\(turn)"])
+        session("s", need: "Approve", hours: 24 * 9); shut("closed here nine days ago", ["s:Approve"], handled: ["s": "\(turn)"])
+        session("s", need: "Approve", tool: ("mcp__x__set_thread_resolved", ["resolved": true])); shut("and it closed itself since", [], handled: ["s": "\(turn)"])
+        session("s", need: "Approve", ["isArchived": true]); shut("archived in Claude", [], handled: ["s": "\(turn)"])
         session("s", hours: 5); shut("it only finished", [], handled: ["s": "\(turn)"])
         try! files.removeItem(atPath: records); try! files.createDirectory(atPath: records, withIntermediateDirectories: true)
-        page([cloud("c1", "resolved", ask: "לאשר")]); shut("a cloud thread that was resolved", [], handled: ["c1": "x"])
+        page([cloud("c1", "resolved", ask: "Approve")]); shut("a cloud thread that was resolved", [], handled: ["c1": "x"])
         shelf = Shelf()
 
         // Files that changed their form must not look like a quiet day.
@@ -217,13 +218,13 @@ enum Diagnostics {
         func title(_ s: ComposePanel.Stage) -> String { switch s { case .empty: return "empty"; case .asking: return "asking"; case .chosen(let t, let why): return "\(t.title) | \(why)"; case .opened(let t, let p): return "opened \(t.title) \(p ? "pasted" : "ready")" } }
         func place(_ key: String, _ inside: String? = nil) -> Target { Target(kind: .place, key: key, title: key, note: "", about: "", link: "claude://claude.ai/code/project/\(key)", symbol: "star", tint: "red", inside: inside) }
 
-        let hard = "מה ההבדל בין a+b&c=d#1? 100% \u{1F600}\nשורה שנייה"
+        let hard = "What is the difference between a+b&c=d#1? 100% \u{1F600}\nUne deuxième ligne"
         func back(_ t: Target) -> String? { t.delivery(hard).url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?.first { $0.name == "q" }?.value }
         expect("a new chat gets every sign as it was written", back(.chat) == hard && Target.chat.delivery(hard).paste == nil && Target.chat.delivery(hard).url!.absoluteString.hasPrefix("claude://claude.ai/new?q="))
         expect("and so does a new session of Claude Code", back(.code) == hard && Target.code.delivery(hard).url!.absoluteString.hasPrefix("claude://code/new?q="))
         let there = place("p").delivery(hard)
         expect("something that exists is opened by its own link, and the words are pasted", there.url?.absoluteString == "claude://claude.ai/code/project/p" && there.paste == hard)
-        let long = String(repeating: "א", count: Target.longest + 1), far = Target.chat.delivery(long)
+        let long = String(repeating: "é", count: Target.longest + 1), far = Target.chat.delivery(long)
         expect("words that are too long for a link are pasted", far.url?.absoluteString == "claude://claude.ai/new" && far.paste == long)
 
         let beads = invented(), all = Target.places(beads.map { b in b })
@@ -236,42 +237,42 @@ enum Diagnostics {
         p.route = { _, _, done in calls += 1; if holds { held = done } else { done(answer) } }
         p.send = { sent.append($0.title + ": " + $1) }
         p.enter(); expect("nothing written: nothing happens", p.stage == .empty && calls == 0)
-        p.write("לבדוק את"); p.write("לבדוק את המלאי של"); wait(0.4); expect("while writing there is no question", calls == 0)
-        wait(1.2); expect("a rest in the writing brings a suggestion: \(title(p.stage))", calls == 1 && title(p.stage) == "b | הצעה" && sent.isEmpty)
-        p.write("לבדוק את המלאי של היום"); wait(1.5); expect("a few more words do not ask again", calls == 1)
-        p.write("לבדוק את המלאי של היום ולהכין רשימה של כל מה שחסר לשבוע הבא"); wait(1.5); expect("many more words do", calls == 2)
-        p.pick(.code); p.write("משהו אחר לגמרי שאין לו קשר לשום דבר"); wait(1.5); expect("a choice by hand stays: \(title(p.stage))", calls == 2 && title(p.stage) == "סשן חדש של Claude Code | בחרת")
-        p.enter(); expect("Enter opens it: \(title(p.stage))", sent == ["סשן חדש של Claude Code: משהו אחר לגמרי שאין לו קשר לשום דבר"] && title(p.stage).hasSuffix("ready") && p.words.isEmpty)
+        p.write("Check the"); p.write("Check the stock of"); wait(0.4); expect("while writing there is no question", calls == 0)
+        wait(1.2); expect("a rest in the writing brings a suggestion: \(title(p.stage))", calls == 1 && title(p.stage) == "b | Suggested" && sent.isEmpty)
+        p.write("Check the stock of today"); wait(1.5); expect("a few more words do not ask again", calls == 1)
+        p.write("Check the stock of today and make a list of everything that is missing for next week"); wait(1.5); expect("many more words do", calls == 2)
+        p.pick(.code); p.write("Something else entirely that has nothing to do with anything"); wait(1.5); expect("a choice by hand stays: \(title(p.stage))", calls == 2 && title(p.stage) == "New Claude Code session | Your choice")
+        p.enter(); expect("Enter opens it: \(title(p.stage))", sent == ["New Claude Code session: Something else entirely that has nothing to do with anything"] && title(p.stage).hasSuffix("ready") && p.words.isEmpty)
         p.enter(); expect("a second Enter does not open it again", sent.count == 1)
-        answer = .nowhere; p.write("כמה זה 17 כפול 23"); p.enter(); expect("Enter before the rest asks at once, and opens nothing: \(title(p.stage))", calls == 3 && sent.count == 1 && title(p.stage) == "שיחה חדשה | לא שייך למשהו קיים")
+        answer = .nowhere; p.write("How much is 17 times 23"); p.enter(); expect("Enter before the rest asks at once, and opens nothing: \(title(p.stage))", calls == 3 && sent.count == 1 && title(p.stage) == "New chat | Fits nothing that exists")
         wait(1.5); expect("and does not ask twice", calls == 3)
         p.write(""); expect("without words there is no place", p.stage == .empty)
-        answer = .failed; p.write("משהו חדש"); p.enter(); expect("no answer: \(title(p.stage))", title(p.stage) == "שיחה חדשה | לא הצלחתי לבחור יעד")
-        p.write(""); holds = true; p.write("עוד משהו חדש"); p.enter(); p.enter(); expect("Enter while it chooses opens nothing", p.stage == .asking && sent.count == 1)
-        p.pick(.chat); held?(.place(two[0])); expect("a late answer does not replace a choice", title(p.stage) == "שיחה חדשה | בחרת")
-        p.write(""); p.write("ועוד אחד"); p.enter(); p.close(); expect("closing keeps the words", p.words == "ועוד אחד" && p.stage == .empty)
+        answer = .failed; p.write("Something new"); p.enter(); expect("no answer: \(title(p.stage))", title(p.stage) == "New chat | Could not choose a place")
+        p.write(""); holds = true; p.write("Another new thing"); p.enter(); p.enter(); expect("Enter while it chooses opens nothing", p.stage == .asking && sent.count == 1)
+        p.pick(.chat); held?(.place(two[0])); expect("a late answer does not replace a choice", title(p.stage) == "New chat | Your choice")
+        p.write(""); p.write("And one more"); p.enter(); p.close(); expect("closing keeps the words", p.words == "And one more" && p.stage == .empty)
         // The editing keys, on a pasteboard that is put back as it was.
         let board = NSPasteboard.general, kept = (board.pasteboardItems ?? []).map { old -> NSPasteboardItem in let n = NSPasteboardItem(); for t in old.types { if let d = old.data(forType: t) { n.setData(d, forType: t) } }; return n }
         func key(_ code: UInt16) { _ = p.window.performKeyEquivalent(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: p.window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!) }
-        p.focus(); p.write("אחת"); key(0); key(8); p.write(""); key(9); key(9); expect("select all, copy and paste work: \(p.words)", p.words == "אחתאחת")
+        p.focus(); p.write("one"); key(0); key(8); p.write(""); key(9); key(9); expect("select all, copy and paste work: \(p.words)", p.words == "oneone")
         board.clearContents(); if !kept.isEmpty { board.writeObjects(kept) }
         let menu = p.menu([place("p1"), place("t1", "p1"), place("t2", "p1"), place("s1")])
-        expect("the menu holds a project with its threads", menu.items.map(\.title) == ["p1", "s1"] && menu.items[0].submenu?.items.filter { !$0.isSeparatorItem }.map(\.title) == ["הפרויקט עצמו", "t1", "t2"])
+        expect("the menu holds a project with its threads", menu.items.map(\.title) == ["p1", "s1"] && menu.items[0].submenu?.items.filter { !$0.isSeparatorItem }.map(\.title) == ["The project itself", "t1", "t2"])
         print(failures == 0 ? "all passed" : "\(failures) FAILED")
     }
     private static func composePictures(_ path: String) {
         _ = NSApplication.shared
-        let shop = Target(kind: .place, key: "p", title: "תחזוקת המק", note: "פרויקט", about: "", link: "x", symbol: "laptopcomputer", tint: "olive")
+        let shop = Target(kind: .place, key: "p", title: "Mac upkeep", note: "Project", about: "", link: "x", symbol: "laptopcomputer", tint: "olive")
         for dark in [true, false] {
             func shot(_ name: String, _ words: String, _ act: (ComposePanel) -> Void = { _ in }) {
                 let p = ComposePanel(); p.route = { _, _, _ in }; p.write(words); act(p)
                 renderPNG(p.body, height: p.body.frame.height, dark: dark, to: "\(path)-\(name)-\(dark ? "dark" : "light").png")
             }
             shot("empty", "")
-            shot("asking", "תבדוק למה iCloud שוב מלא") { $0.enter() }
-            shot("chosen", "תבדוק למה iCloud שוב מלא") { $0.route = { _, _, done in done(.place(shop)) }; $0.enter() }
-            shot("general", "כמה זמן לוקח לטוס לטוקיו, ומה כדאי לראות שם בשלושה ימים? תתחשב בזה שאני טס בינואר, ושאני רוצה גם יום אחד מחוץ לעיר") { $0.route = { _, _, done in done(.nowhere) }; $0.enter() }
-            shot("opened", "תבדוק למה iCloud שוב מלא") { $0.pick(shop); $0.enter() }
+            shot("asking", "Find out why iCloud is full again") { $0.enter() }
+            shot("chosen", "Find out why iCloud is full again") { $0.route = { _, _, done in done(.place(shop)) }; $0.enter() }
+            shot("general", "How long is the flight to Tokyo, and what is worth seeing there in three days? I am going in January, and I also want one day outside the city") { $0.route = { _, _, done in done(.nowhere) }; $0.enter() }
+            shot("opened", "Find out why iCloud is full again") { $0.pick(shop); $0.enter() }
         }
     }
     /// Asks the real model about the real places. Opens nothing.
@@ -334,16 +335,16 @@ enum Diagnostics {
         }
         let looks = [("bag", "orange"), ("megaphone", "violet"), ("photo", "aqua"), ("envelope", "pink"), ("creditcard", "indigo"), ("map", "olive"), ("bell", "red"), ("doc.text", "brown")]
         return [
-            bead(t("p1", "החנות", .done, "", kind: .project, [
-                t("a", "עמוד המוצר", .question, "שאלה אליך", "איזו כותרת לשים מעל התמונה, הקצרה או זו עם המחיר?", [t("a1", "בדיקת טקסטים", .done, "סיים", ago: 2), t("a2", "צילום מסך בנייד", .working, "עובד כבר 12 דק׳")]),
-                t("h", "חשבון הסליקה", .chore, "משימה בשבילך", "להתחבר לאתר הסליקה ולהעלות את הלוגו החדש", ago: 1.2),
-                t("i", "צילום המוצרים", .left, "נעצר בלי שאלה ידועה", ago: 0.9), t("j", "צבע הכפתור", .left, "שאלה שעזבת", "כחול או ירוק?", ago: 40, asked: .question),
-                t("b", "דיוור לחג", .unread, "הודעה שלא קראת", "הטיוטה מוכנה, 3 גרסאות לנושא", ago: 3), t("c", "תשלום באשראי", .working, "עובד כבר שעה"),
-                t("d", "מפת האתר", .done, "סיים", ago: 6, requests: [pull]), t("e", "תזכורות", .done, "סיים", ago: 30), t("f", "תקנון", .done, "סיים", ago: 50), t("g", "לוגו", .done, "סיים", ago: 70)]), looks),
-            bead(t("p2", "לימודים", .unread, "הודעה שלא קראת", "יש בפרויקט הודעה שלא קראת", kind: .project), [("graduationcap", "indigo")]),
-            bead(t("p3", "תחזוקת המק", .working, "עובד", kind: .project), [("laptopcomputer", "olive")]),
-            bead(t("s1", "אתר אישי", .done, "סיים", kind: .session, requests: [pull]), [("chevron.left.forwardslash.chevron.right", "aqua")], code: true),
-            bead(t("s2", "מעבדה", .left, "מחכה למשהו אחר", "כשהקובץ יגיע אפשר להמשיך", kind: .session), [("flask", "magenta")], code: true),
+            bead(t("p1", "Online store", .done, "", kind: .project, [
+                t("a", "Product page", .question, "A question for you", "Which headline goes above the photo, the short one or the one with the price?", [t("a1", "Copy review", .done, "Finished", ago: 2), t("a2", "Mobile screenshots", .working, "Working for 12 min")]),
+                t("h", "Payment account", .chore, "A task for you", "Sign in to the payment site and upload the new logo", ago: 1.2),
+                t("i", "Product photos", .left, "Stopped, no known question", ago: 0.9), t("j", "Button color", .left, "A question you left", "Blue or green?", ago: 40, asked: .question),
+                t("b", "Holiday newsletter", .unread, "Unread message", "The draft is ready, with 3 subject lines", ago: 3), t("c", "Card payments", .working, "Working for 1 hour"),
+                t("d", "Site map", .done, "Finished", ago: 6, requests: [pull]), t("e", "Reminders", .done, "Finished", ago: 30), t("f", "Terms of sale", .done, "Finished", ago: 50), t("g", "Logo", .done, "Finished", ago: 70)]), looks),
+            bead(t("p2", "Biology course", .unread, "Unread message", "The project has a message you did not read", kind: .project), [("graduationcap", "indigo")]),
+            bead(t("p3", "Mac upkeep", .working, "Working", kind: .project), [("laptopcomputer", "olive")]),
+            bead(t("s1", "Personal site", .done, "Finished", kind: .session, requests: [pull]), [("chevron.left.forwardslash.chevron.right", "aqua")], code: true),
+            bead(t("s2", "Test lab", .left, "Waiting for something else", "It can go on when the file arrives", kind: .session), [("flask", "magenta")], code: true),
         ]
     }
 
@@ -361,7 +362,7 @@ enum Diagnostics {
         let area = NSRect(x: 0, y: 0, width: 520, height: 760), strip = StripView(frame: .zero), tree = TreeView(frame: NSRect(x: 0, y: 0, width: TreeView.width, height: 100))
         strip.side = side; strip.isLying = side == .top; strip.isEditing = isEditing; strip.beads = beads; strip.queue = (waiting ?? Queue(beads)).mark; strip.opened = i; strip.scale = scale
         let n = strip.needed
-        strip.frame = NSRect(x: side == .right ? area.maxX - 4 - n.width : side == .left ? 4 : area.midX - n.width / 2 + 40, y: side == .top ? area.maxY - 4 - n.height : area.midY - n.height / 2 + 60, width: n.width, height: n.height)
+        strip.frame = NSRect(x: side == .right ? area.maxX - 4 - n.width : side == .left ? 4 : area.midX - n.width / 2 - 40, y: side == .top ? area.maxY - 4 - n.height : area.midY - n.height / 2 + 60, width: n.width, height: n.height)
         let r = strip.rect(i).applying(CGAffineTransform(scaleX: scale, y: scale)), root = NSRect(x: strip.frame.minX + r.minX, y: strip.frame.maxY - r.maxY, width: r.width, height: r.height)
         if let picks { tree.pickFor = { Picks.fits($0) ? picks.own($0) : nil } }
         tree.isEditing = isEditing; tree.show(i < 0 ? .queue(waiting ?? Queue(beads)) : .tree(beads[i])); if let unfold { tree.unfold(unfold) }
@@ -375,7 +376,8 @@ enum Diagnostics {
         for v in [under, strip, tree, over] { page.addSubview(v) }
         renderPNG(page, height: area.height, dark: dark, to: path)
     }
-    private static func picture(_ beads: [Bead], _ path: String, gone: [Bead] = []) {
+    /// The strip and its cards with invented sessions only, so these pictures can be shown to anyone.
+    private static func pictures(_ path: String) {
         let made = invented()
         for dark in [true, false] {
             let look = dark ? "dark" : "light"
@@ -383,9 +385,15 @@ enum Diagnostics {
             scene(made, open: 0, side: .right, isEditing: true, dark: dark, to: "\(path)-made-edit-\(look).png")
             for (name, scale) in [("small", 0.7), ("large", 1.8)] { scene(made, open: 0, side: .right, isEditing: false, scale: scale, dark: dark, to: "\(path)-made-\(name)-\(look).png") }
             scene(made, open: 1, side: .right, isEditing: false, dark: dark, to: "\(path)-made-single-\(look).png")
+            for (name, blind) in [("one", [Blind.pages]), ("all", Blind.allCases)] { scene(made, waiting: Queue(name == "all" ? [] : made, blind: blind, version: "20.4000.1"), open: -1, side: .top, isEditing: false, dark: dark, to: "\(path)-made-blind-\(name)-\(look).png") }
+        }
+    }
+    /// The same for the sessions as they are. These show real names.
+    private static func picture(_ beads: [Bead], _ path: String, gone: [Bead] = []) {
+        for dark in [true, false] {
+            let look = dark ? "dark" : "light"
             scene(beads, waiting: Queue(beads, gone: gone), open: -1, side: .right, isEditing: false, dark: dark, to: "\(path)-real-queue-\(look).png")
             scene(beads, waiting: Queue(beads, gone: gone), unfold: "shut", open: -1, side: .top, isEditing: false, dark: dark, to: "\(path)-real-shut-\(look).png")
-            for (name, blind) in [("one", [Blind.pages]), ("all", Blind.allCases)] { scene(made, waiting: Queue(name == "all" ? [] : made, blind: blind, version: "20.4000.1"), open: -1, side: .top, isEditing: false, dark: dark, to: "\(path)-made-blind-\(name)-\(look).png") }
             for (i, b) in beads.enumerated() where !b.below.isEmpty { scene(beads, open: i, side: .right, isEditing: false, dark: dark, to: "\(path)-real\(i)-\(look).png") }
         }
     }
@@ -495,21 +503,21 @@ enum Diagnostics {
         s.disk = Disk(total: 1_000_000_000_000, free: 420_000_000_000, trash: 61_000_000_000, docker: 18_600_000_000)
         s.sessions = 21; s.workingSessions = 3
         s.heaviest = ("Docker", 1.7); s.hungriest = ("Docker", 4.2)
-        s.models = [Item(title: "gemma4:26b", detail: "20 GB, ייפרק בעוד 4 דקות", tooltip: "", stop: .unloadModel("x"))]
-        s.commands = Item(title: "פקודת רקע", detail: "כבר יומיים", alert: .stale, tooltip: "", stop: .processes([]))
+        s.models = [Item(title: "gemma4:26b", detail: "20 GB, unloads in 4 min", tooltip: "", stop: .unloadModel("x"))]
+        s.commands = Item(title: "Background command", detail: "for 2 days", alert: .stale, tooltip: "", stop: .processes([]))
         func sv(_ id: String, _ k: Service.Kind, _ l: String, _ p: Int?, _ h: Double, _ c: Double = 0) -> Service {
             Service(id: id, kind: k, label: l, port: p, age: h * 3600, cores: c, tooltip: "", stop: .processes([]))
         }
         s.projects = [
-            Project(name: "online-store", folder: "/x/store", services: [sv("1", .tunnel, "מנהרה לאינטרנט", nil, 58), sv("2", .server, "שרת 3000", 3000, 85), sv("3", .server, "שרת 5173", 5173, 68)]),
+            Project(name: "online-store", folder: "/x/store", services: [sv("1", .tunnel, "Public tunnel", nil, 58), sv("2", .server, "server 3000", 3000, 85), sv("3", .server, "server 5173", 5173, 68)]),
             Project(name: "todo-app", folder: "/x/todo", services: [sv("4", .container, "db", nil, 72), sv("5", .container, "api 8000", 8000, 72), sv("6", .container, "web 8080", 8080, 72)]),
             Project(name: "weather-bot", folder: "/x/weather", services: [sv("7", .container, "worker 9000", 9000, 22, 1.1)]),
         ]
-        s.others = [Item(title: "caddy", detail: "פורט 443", age: 1_400_000, tooltip: "")]
+        s.others = [Item(title: "caddy", detail: "port 443", age: 1_400_000, tooltip: "")]
         s.dockerRunning = true
         var blog = Closed(Project(name: "blog", folder: "/x/b", services: [Service(id: "9", kind: .container, label: "db 3306", port: 3306, age: 0, cores: 0, tooltip: "", stop: .containers(["9"]))]))
         blog.at = Date().addingTimeInterval(-420)
-        var notes = Closed(Project(name: "notes", folder: "/x/n", services: [sv("10", .server, "שרת 3000", 3000, 3)]))
+        var notes = Closed(Project(name: "notes", folder: "/x/n", services: [sv("10", .server, "server 3000", 3000, 3)]))
         notes.at = Date().addingTimeInterval(-7300)
         return (s, [blog, notes])
     }

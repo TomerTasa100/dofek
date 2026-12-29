@@ -240,7 +240,7 @@ final class DiskProbe {
             d.volumes = sum("Volumes") { ($0["UsageData"] as? [String: Any])?["Size"] }
             d.containers = sum("Containers") { $0["SizeRw"] }
             d.biggest = images.map { image in
-                let tag = (image["RepoTags"] as? [String])?.first ?? "בלי שם"
+                let tag = (image["RepoTags"] as? [String])?.first ?? "unnamed"
                 return (tag.hasSuffix(":latest") ? String(tag.dropLast(7)) : tag, (image["Size"] as? NSNumber)?.int64Value ?? 0)
             }.sorted { $0.1 > $1.1 }.prefix(4).map { $0 }
             disk.dockerParts = d

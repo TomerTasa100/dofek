@@ -78,9 +78,9 @@ final class Collector {
         for p in all {
             if p.uid != me, p.name == "ollama" {
                 s.otherOllama = true
-                if !s.models.contains(where: { $0.title == "Ollama של משתמש אחר" }) {
-                    s.models.append(Item(title: "Ollama של משתמש אחר", detail: "פועל",
-                        tooltip: "רץ תחת משתמש נפרד, ולכן אין כאן נתוני זיכרון\nאי אפשר לסגור אותו מכאן"))
+                if !s.models.contains(where: { $0.title == "Another user's Ollama" }) {
+                    s.models.append(Item(title: "Another user's Ollama", detail: "Running",
+                        tooltip: "It runs under a separate user, so its memory is not known here\nIt cannot be closed from here"))
                 }
             }
             guard p.uid == me else { continue }
@@ -109,9 +109,9 @@ final class Collector {
             let age = now - p.start, id = ProcessID(pid: p.pid, start: p.start)
             if p.name == "ollama", byPid[p.ppid]?.name != "ollama" { ollamaServer = p }
             if p.name == "Draw Things" {
-                s.models.append(Item(title: "Draw Things", detail: gigabytes(p.footprint), tooltip: "האפליקציה פתוחה, תהליך \(p.pid)", stop: .quitApp(p.pid)))
+                s.models.append(Item(title: "Draw Things", detail: gigabytes(p.footprint), tooltip: "The app is open, process \(p.pid)", stop: .quitApp(p.pid)))
             } else if isModel, p.name != "ollama" {
-                s.models.append(Item(title: p.name, detail: gigabytes(p.footprint), tooltip: "תהליך \(p.pid)", stop: .processes([id])))
+                s.models.append(Item(title: p.name, detail: gigabytes(p.footprint), tooltip: "process \(p.pid)", stop: .processes([id])))
             }
 
             if let listener = listeners[p.pid], !isModel {
@@ -120,33 +120,33 @@ final class Collector {
                     let port = listener.ports.first
                     let service = Service(
                         id: "\(p.pid):\(Int(p.start))", kind: isTunnel ? .tunnel : .server,
-                        label: isTunnel ? "מנהרה לאינטרנט" : "שרת " + (port.map(String.init) ?? p.name), port: isTunnel ? nil : port,
+                        label: isTunnel ? "Public tunnel" : "server " + (port.map(String.init) ?? p.name), port: isTunnel ? nil : port,
                         age: age, cores: p.cores,
-                        tooltip: isTunnel ? "חושפת שרת מקומי לכל מי שיש לו את הקישור\n\(p.name), תהליך \(p.pid)"
-                            : "\(p.name), תהליך \(p.pid)\nפורט " + listener.ports.map(String.init).joined(separator: ", "),
+                        tooltip: isTunnel ? "Shows a local server to anyone who has the link\n\(p.name), process \(p.pid)"
+                            : "\(p.name), process \(p.pid)\nPort " + listener.ports.map(String.init).joined(separator: ", "),
                         stop: .processes([id]))
                     projects[root.folder, default: Project(name: root.name, folder: root.folder, services: [])].services.append(service)
                 } else {
                     var entry = others[p.name] ?? (Item(title: p.name, detail: "", age: 0, tooltip: ""), [])
-                    entry.item.detail = "פורט " + listener.ports.prefix(2).map(String.init).joined(separator: ", ")
+                    entry.item.detail = "port " + listener.ports.prefix(2).map(String.init).joined(separator: ", ")
                     entry.item.age = max(entry.item.age ?? 0, age)
                     entry.item.cores += p.cores
-                    entry.item.tooltip = "תהליך \(p.pid)\nשירות קבוע של המק, לא נסגר מכאן"
+                    entry.item.tooltip = "process \(p.pid)\nA permanent service of this Mac, not closed from here"
                     if isTunnel {
                         entry.ids.append(id)
-                        entry.item.alert = .exposed; entry.item.title = "מנהרה לאינטרנט"; entry.item.stop = .processes(entry.ids)
-                        entry.item.tooltip = "חושפת שרת מקומי לכל מי שיש לו את הקישור\n\(p.name), תהליך \(p.pid)"
+                        entry.item.alert = .exposed; entry.item.title = "Public tunnel"; entry.item.stop = .processes(entry.ids)
+                        entry.item.tooltip = "Shows a local server to anyone who has the link\n\(p.name), process \(p.pid)"
                     }
                     others[p.name] = entry
                 }
             } else if Self.tools.contains(p.name), !isModel {
-                let title = p.name == "launchd_sim" ? "סימולטור iOS" : p.name == "vmware-vmx" ? "מכונה וירטואלית" : p.name
+                let title = p.name == "launchd_sim" ? "iOS Simulator" : p.name == "vmware-vmx" ? "Virtual machine" : p.name
                 var entry = others[title] ?? (Item(title: title, detail: "", age: 0, tooltip: ""), [])
                 entry.ids.append(id)
                 entry.item.age = max(entry.item.age ?? 0, age)
                 entry.item.cores += p.cores
                 if age > Self.day { entry.item.alert = .stale }
-                entry.item.tooltip += (entry.item.tooltip.isEmpty ? "" : "\n") + "\(p.name), תהליך \(p.pid)"
+                entry.item.tooltip += (entry.item.tooltip.isEmpty ? "" : "\n") + "\(p.name), process \(p.pid)"
                 if p.name != "vmware-vmx", p.name != "launchd_sim" { entry.item.stop = .processes(entry.ids) }
                 others[title] = entry
             } else if Self.shells.contains(p.name), sessionPids.contains(p.ppid), age > 3600 {
@@ -159,9 +159,9 @@ final class Collector {
 
         if let oldest = commands.map(\.age).max() {
             s.commands = Item(
-                title: commands.count == 1 ? "פקודת רקע" : "\(commands.count) פקודות רקע", detail: "כבר " + duration(oldest),
+                title: commands.count == 1 ? "Background command" : "\(commands.count) background commands", detail: "for " + duration(oldest),
                 age: oldest, alert: oldest > Self.day ? .stale : .none,
-                tooltip: "פקודה ששיחה של Claude Code הריצה ועדיין רצה\n" + commands.map { "תהליך \($0.id.pid)\n\($0.folder)" }.joined(separator: "\n"),
+                tooltip: "A command that a Claude Code session started and that still runs\n" + commands.map { "process \($0.id.pid)\n\($0.folder)" }.joined(separator: "\n"),
                 stop: .processes(commands.map(\.id)))
         }
 
@@ -186,13 +186,13 @@ final class Collector {
         for m in ollamaModels {
             var detail = gigabytes(m.size)
             if let left = m.expires?.timeIntervalSinceNow {
-                if left > 86_400 * 30 { detail += ", נשאר טעון" }
-                else if left > 0 { detail += ", ייפרק בעוד " + duration(left) }
+                if left > 86_400 * 30 { detail += ", stays loaded" }
+                else if left > 0 { detail += ", unloads in " + duration(left) }
             }
-            s.models.insert(Item(title: m.name, detail: detail, tooltip: "טעון בזיכרון דרך Ollama\nפריקה מפנה את הזיכרון ולא מוחקת את המודל", stop: .unloadModel(m.name)), at: 0)
+            s.models.insert(Item(title: m.name, detail: detail, tooltip: "In memory through Ollama\nUnloading frees the memory and does not delete the model", stop: .unloadModel(m.name)), at: 0)
         }
         if let p = ollamaServer, ollamaModels.isEmpty {
-            s.models.append(Item(title: "Ollama", detail: "פועל, בלי מודל טעון", tooltip: "השרת המקומי, פורט 11434, תהליך \(p.pid)",
+            s.models.append(Item(title: "Ollama", detail: "Running, no model loaded", tooltip: "The local server, port 11434, process \(p.pid)",
                                  stop: .processes([ProcessID(pid: p.pid, start: p.start)])))
         }
 
@@ -202,8 +202,8 @@ final class Collector {
             let service = Service(
                 id: c.id, kind: .container, label: c.label + (c.ports.first.map { " \($0)" } ?? ""), port: c.ports.first,
                 age: c.uptime, cores: c.cores,
-                tooltip: "קונטיינר \(c.name)" + (c.ports.isEmpty ? "" : "\nפורט " + c.ports.map(String.init).joined(separator: ", "))
-                    + "\nסגירה עוצרת בלי למחוק",
+                tooltip: "Container \(c.name)" + (c.ports.isEmpty ? "" : "\nPort " + c.ports.map(String.init).joined(separator: ", "))
+                    + "\nClosing stops it and deletes nothing",
                 stop: .containers([c.id]))
             projects[key, default: Project(name: root?.name ?? c.project, folder: root?.folder, services: [])].services.append(service)
         }
@@ -251,7 +251,7 @@ final class Collector {
            let models = reply["models"] as? [[String: Any]] {
             for m in models {
                 let size = (m["size"] as? NSNumber)?.uint64Value ?? 0
-                ollamaModels.append((m["name"] as? String ?? "מודל", size, (m["expires_at"] as? String).flatMap(Self.parseDate)))
+                ollamaModels.append((m["name"] as? String ?? "model", size, (m["expires_at"] as? String).flatMap(Self.parseDate)))
             }
         }
         refreshContainers(running: docker)

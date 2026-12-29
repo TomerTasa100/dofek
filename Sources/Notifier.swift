@@ -40,7 +40,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         for (project, tunnel) in tunnels where tunnel.age > tunnelAfter {
             if let last = told[tunnel.id], now.timeIntervalSince(last) < Collector.day { continue }
             told[tunnel.id] = now
-            result.append((tunnel.id, "מנהרה לאינטרנט עדיין פתוחה", "הפרויקט \(project) חשוף כבר \(duration(tunnel.age)). אפשר לסגור אותה בווידג'ט."))
+            result.append((tunnel.id, "A public tunnel is still open", "\(project) has been exposed for \(duration(tunnel.age)). You can close the tunnel in the widget."))
         }
         var forgotten: [Project] = []
         for p in snapshot.projects {
@@ -51,8 +51,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             for s in old where told[s.id] == nil { told[s.id] = now }
         }
         if !forgotten.isEmpty {
-            let list = forgotten.map { "\($0.name)\u{200F} (\(duration($0.age)))" }.joined(separator: ", ")
-            result.append(("forgotten", forgotten.count == 1 ? "פרויקט נשאר פתוח" : "\(forgotten.count) פרויקטים נשארו פתוחים", "פתוחים כבר יותר מיממה: \(list)"))
+            let list = forgotten.map { "\($0.name) (\(duration($0.age)))" }.joined(separator: ", ")
+            result.append(("forgotten", forgotten.count == 1 ? "A project was left open" : "\(forgotten.count) projects were left open", "Open for more than a day: \(list)"))
         }
         return result
     }

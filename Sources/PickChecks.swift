@@ -4,7 +4,7 @@ import AppKit
 extension Diagnostics {
     private static func made() -> (circles: [Circle], beads: [Bead]) {
         func t(_ key: String, _ kind: Talk.Kind, run: String = "", uses: Pick = Pick(), _ children: [Talk] = []) -> Talk {
-            var t = Talk(id: "id-" + key, key: key, title: key, label: "סיים", text: "", state: .done, at: Date().addingTimeInterval(-3600), answer: "a", children: children, link: "", kind: kind)
+            var t = Talk(id: "id-" + key, key: key, title: key, label: "Finished", text: "", state: .done, at: Date().addingTimeInterval(-3600), answer: "a", children: children, link: "", kind: kind)
             t.run = run; t.uses = uses
             return t
         }
@@ -43,14 +43,14 @@ extension Diagnostics {
         let again = Picks(store: store, folder: folder); again.write(circles)
         expect("it is all there after a restart", again.own(one) == Pick(model: "haiku", effort: "low") && again.own(two).model == Pick.auto && again.own(project).model == "sonnet")
         func on(_ t: Talk, _ h: Pick.Half) -> String { picks.choices(t, h).filter(\.isOn).map(\.title).joined(separator: "+") }
-        expect("the menu of a thread names its project's pick first", picks.choices(one, .model).prefix(2).map(\.title) == ["כמו בפרויקט: Sonnet", "אוטומטי"] && on(one, .model) == "Haiku" && on(two, .model) == "אוטומטי" && on(one, .effort) == "נמוך (low)")
+        expect("the menu of a thread names its project's pick first", picks.choices(one, .model).prefix(2).map(\.title) == ["Same as the project: Sonnet", "Automatic"] && on(one, .model) == "Haiku" && on(two, .model) == "Automatic" && on(one, .effort) == "Low")
         picks.set(project, .model, ""); picks.set(two, .model, ""); picks.write(circles)
-        expect("automatic says what Claude shows: \(on(two, .model)), \(on(two, .effort))", on(two, .model) == "אוטומטי, עכשיו Sonnet 5.6" && on(two, .effort) == "אוטומטי, עכשיו גבוה")
+        expect("automatic says what Claude shows: \(on(two, .model)), \(on(two, .effort))", on(two, .model) == "Automatic, now Sonnet 5.6" && on(two, .effort) == "Automatic, now High")
         expect("and that an open session does not listen yet", picks.note(two) != nil)
         try! files.createDirectory(atPath: folder + "/used", withIntermediateDirectories: true)
         try! Data(#"{"model":"claude-fable-5-2","effort":"xhigh","picked":{}}"#.utf8).write(to: URL(fileURLWithPath: folder + "/used/r2.json"))
-        expect("or what really answered: \(on(two, .model)), \(on(two, .effort))", on(two, .model) == "אוטומטי, עכשיו Fable 5.2" && on(two, .effort) == "אוטומטי, עכשיו גבוה מאוד" && picks.note(two) == nil)
-        expect("nothing can be picked for the cloud: \(cloud.uses.words)", !Picks.fits(cloud) && cloud.uses.words == "Opus 5.6, מאמץ גבוה מאוד" && Picks.fits(one) && Picks.fits(project))
+        expect("or what really answered: \(on(two, .model)), \(on(two, .effort))", on(two, .model) == "Automatic, now Fable 5.2" && on(two, .effort) == "Automatic, now Extra high" && picks.note(two) == nil)
+        expect("nothing can be picked for the cloud: \(cloud.uses.words)", !Picks.fits(cloud) && cloud.uses.words == "Opus 5.6, extra high effort" && Picks.fits(one) && Picks.fits(project))
         let menu = NSMenu(); var done = 0
         picks.fill(menu, one, Pick.Half.allCases) { done += 1 }
         if let i = menu.items.firstIndex(where: { $0.title == "Opus" }) { menu.performActionForItem(at: i) }
@@ -77,7 +77,7 @@ extension Diagnostics {
             expect("a project has two buttons, inside its card", tree.pickers.count == 2 && tree.pickers.allSatisfy { tree.bounds.insetBy(dx: 10, dy: 10).contains($0.area) } && !tree.pickers[0].area.intersects(tree.pickers[1].area) && tree.pickers[0].area.maxY < tree.rows[0].y)
             tree.pickers.forEach { press(middle($0.area)) }
             for (i, r) in tree.rows.enumerated() where r.bead?.key == "one" || r.bead?.key == "cloud" { press(middle(tree.picker(tree.rows[i]))) }
-            expect("each button asks for its own, and where there is none the line opens: \(asked) \(opened)", asked == ["chan_1:מודל", "chan_1:מאמץ", "one:מודל+מאמץ"] && opened == ["cloud"])
+            expect("each button asks for its own, and where there is none the line opens: \(asked) \(opened)", asked == ["chan_1:Model", "chan_1:Effort", "one:Model+Effort"] && opened == ["cloud"])
             press(NSPoint(x: tree.bounds.midX, y: 20)); expect("the name still opens the project", opened.last == "chan_1" && opened.count == 2)
             tree.isEditing = true; tree.show(.tree(beads[0])); expect("while arranging there are none", tree.pickers.isEmpty); tree.isEditing = false
         }

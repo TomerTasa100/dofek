@@ -3,8 +3,8 @@ import AppKit
 /// The colors a circle can have, each dark enough for a white symbol. The names of the first eight are the ones Claude uses for its projects.
 enum Tint {
     private static let table: [(name: String, title: String, hex: Int)] = [
-        ("blue", "כחול", 0x2F6FDE), ("aqua", "טורקיז", 0x148A98), ("green", "ירוק", 0x2F9E57), ("yellow", "חרדל", 0xA67C00), ("orange", "כתום", 0xDD6B20), ("red", "אדום", 0xCF3F45), ("magenta", "מג'נטה", 0xB2439A),
-        ("violet", "סגול", 0x7D55D9), ("pink", "ורוד", 0xD0487A), ("indigo", "אינדיגו", 0x4F5BD0), ("brown", "חום", 0x8D5F43), ("olive", "זית", 0x7A7F22), ("gray", "אפור", 0x6E6E76),
+        ("blue", "Blue", 0x2F6FDE), ("aqua", "Aqua", 0x148A98), ("green", "Green", 0x2F9E57), ("yellow", "Mustard", 0xA67C00), ("orange", "Orange", 0xDD6B20), ("red", "Red", 0xCF3F45), ("magenta", "Magenta", 0xB2439A),
+        ("violet", "Violet", 0x7D55D9), ("pink", "Pink", 0xD0487A), ("indigo", "Indigo", 0x4F5BD0), ("brown", "Brown", 0x8D5F43), ("olive", "Olive", 0x7A7F22), ("gray", "Gray", 0x6E6E76),
     ]
     static let names = table.map(\.name), titles = table.map(\.title)
     private static let colors = Dictionary(uniqueKeysWithValues: table.map { ($0.name, adaptive($0.hex, $0.hex)) })
@@ -43,51 +43,51 @@ enum Logo {
 
     /// By what the title talks about. The first that fits wins, and the rest of the list is for when a neighbor already has it.
     private static let subjects: [(Regex<Substring>, [String])] = [
-        (#/(?i)סשנים|sessions|widget|ווידג'ט/#, ["circle.grid.2x2", "gauge.with.dots.needle.33percent", "macwindow"]),
-        (#/(?i)קורות.?ה?חיים|\bcv\b|resume/#, ["doc.text", "person.text.rectangle", "doc.richtext", "doc.badge.gearshape"]),
-        (#/(?i)linkedin|לינקדאין|פוסט|\bpost\b|פרסום/#, ["megaphone", "text.bubble", "square.and.pencil"]),
-        (#/(?i)הגש|מועמדות|משרות|משרה|\bjobs?\b|apply/#, ["paperplane", "briefcase", "building.2"]),
-        (#/(?i)סרטו|וידאו|video|reel|עריכת יד|קליפ/#, ["film", "play.rectangle", "video", "movieclapper"]),
-        (#/(?i)תמונ|צילום|photo|image/#, ["photo", "camera", "photo.on.rectangle"]),
-        (#/(?i)תשלומ|payment|מחיר|כסף|price|checkout/#, ["creditcard", "banknote", "dollarsign.circle"]),
-        (#/(?i)מייל|email|\bmail\b|gmail/#, ["envelope", "envelope.open"]),
-        (#/(?i)וואטסאפ|whatsapp|הודעות/#, ["bubble.left.and.bubble.right", "text.bubble"]),
-        (#/(?i)אבטחה|security|הקשח|pentest|login|סיסמ/#, ["lock.shield", "lock", "key"]),
-        (#/(?i)מנהרה|tunnel|כתובת|network|sniffer|רשת/#, ["network", "antenna.radiowaves.left.and.right", "wifi"]),
-        (#/(?i)server|שרת|docker|מכולה|proxmox|caddy/#, ["server.rack", "cube", "externaldrive.connected.to.line.below"]),
-        (#/(?i)turtlesim|robot|רובוט|\bros\b/#, ["gearshape.2", "gearshape"]),
-        (#/(?i)מודל|\bmodels?\b|ollama|\bai\b/#, ["brain", "cpu", "sparkles"]),
-        (#/(?i)אחסון|storage|icloud|drive|דיסק|גיבוי|backup/#, ["internaldrive", "externaldrive", "cloud"]),
-        (#/(?i)תיקיי?ת|סידור|folder|קבצים|files/#, ["folder", "tray.full", "archivebox"]),
-        (#/(?i)תרגם|תרגום|translat|עברית/#, ["character.bubble", "globe"]),
-        (#/(?i)תגובה|תגובות|comment|פידבק|feedback/#, ["text.bubble", "quote.bubble"]),
-        (#/(?i)נעילה|לנעול|\block/#, ["lock", "key"]),
-        (#/(?i)מחשבון|calculator|חישוב/#, ["plusminus", "percent"]),
-        (#/(?i)לקוחות|customers?|משתמשים|users?\b/#, ["person.2", "person.crop.circle"]),
-        (#/(?i)כפתור|button/#, ["hand.tap", "cursorarrow.click"]),
-        (#/(?i)קרוסלה|carousel/#, ["rectangle.stack", "square.stack"]),
-        (#/(?i)גרפים|\bgraphs?\b/#, ["point.3.connected.trianglepath.dotted", "chart.xyaxis.line"]),
-        (#/(?i)סמפור|מקביל|תהליכים|i\/o|מערכות הפעלה/#, ["cpu", "memorychip"]),
-        (#/(?i)העלא|upload/#, ["square.and.arrow.up", "arrow.up.circle"]),
-        (#/(?i)טיפ\b|התייע|\btips?\b|רעיו|\bideas?\b/#, ["lightbulb", "person.2.wave.2"]),
-        (#/(?i)מפה|\bmap\b|מיפוי/#, ["map", "point.topleft.down.to.point.bottomright.curvepath"]),
-        (#/(?i)ערב|evening/#, ["moon.stars", "moon"]),
-        (#/(?i)מסלול|subscription|\bplans?\b/#, ["ticket", "crown"]),
-        (#/(?i)admin|אדמין|מנהלים/#, ["person.badge.key", "gearshape"]),
-        (#/(?i)design|עיצוב|לעצב|נעצב|\bui\b|צבע|colou?r/#, ["paintpalette", "paintbrush", "paintbrush.pointed"]),
-        (#/(?i)אתר|website|\bsite\b|עמוד|\bpage\b|\bseo\b/#, ["globe", "macwindow", "safari"]),
-        (#/(?i)סטטיסטי|נתונים|analytics|דוח|report/#, ["chart.bar", "chart.pie", "chart.line.uptrend.xyaxis"]),
-        (#/(?i)מוצר|store|product|חנות|\bsets?\b|הזמנ|order/#, ["shippingbox", "bag", "cart", "tag"]),
-        (#/(?i)poker|פוקר|קלפים/#, ["suit.spade", "suit.club", "suit.diamond", "suit.heart"]),
-        (#/(?i)לימוד|סיכום|מבחן|study|exam|קורס|course/#, ["book", "graduationcap", "text.book.closed"]),
-        (#/(?i)בניית|להקים|set ?up|\bbuild\b|התקנ|install/#, ["hammer", "wrench"]),
-        (#/(?i)אלגורית|מתמטי|תכנון דינ|math/#, ["function", "sum"]),
-        (#/(?i)github|\bcode\b|קוד|\bpush\b|\bgit\b|deploy|\bapi\b/#, ["chevron.left.forwardslash.chevron.right", "terminal", "curlybraces"]),
-        (#/(?i)\bbug\b|באג|תיקון|\bfix|לתקן|שגיאה/#, ["wrench", "ladybug", "bandage"]),
-        (#/(?i)skill|סקייל|ספריי/#, ["puzzlepiece", "books.vertical", "square.stack"]),
-        (#/(?i)בדיק|\btest|check|לוודא/#, ["checklist", "checkmark.seal", "magnifyingglass"]),
-        (#/(?i)מחקר|research|חיפוש|השווא/#, ["magnifyingglass", "binoculars"]),
-        (#/(?i)יומי|daily|תזכורת|calendar|לוח/#, ["calendar", "clock", "alarm"]),
+        (#/(?i)sessions|widget/#, ["circle.grid.2x2", "gauge.with.dots.needle.33percent", "macwindow"]),
+        (#/(?i)\bcv\b|resume/#, ["doc.text", "person.text.rectangle", "doc.richtext", "doc.badge.gearshape"]),
+        (#/(?i)linkedin|\bpost\b/#, ["megaphone", "text.bubble", "square.and.pencil"]),
+        (#/(?i)\bjobs?\b|apply/#, ["paperplane", "briefcase", "building.2"]),
+        (#/(?i)video|reel/#, ["film", "play.rectangle", "video", "movieclapper"]),
+        (#/(?i)photo|image/#, ["photo", "camera", "photo.on.rectangle"]),
+        (#/(?i)payment|price|checkout/#, ["creditcard", "banknote", "dollarsign.circle"]),
+        (#/(?i)email|\bmail\b|gmail/#, ["envelope", "envelope.open"]),
+        (#/(?i)whatsapp/#, ["bubble.left.and.bubble.right", "text.bubble"]),
+        (#/(?i)security|pentest|login|password/#, ["lock.shield", "lock", "key"]),
+        (#/(?i)tunnel|network/#, ["network", "antenna.radiowaves.left.and.right", "wifi"]),
+        (#/(?i)server|docker|proxmox|caddy/#, ["server.rack", "cube", "externaldrive.connected.to.line.below"]),
+        (#/(?i)robot|\bros\b/#, ["gearshape.2", "gearshape"]),
+        (#/(?i)\bmodels?\b|ollama|\bai\b/#, ["brain", "cpu", "sparkles"]),
+        (#/(?i)storage|icloud|drive|backup/#, ["internaldrive", "externaldrive", "cloud"]),
+        (#/(?i)folder|files/#, ["folder", "tray.full", "archivebox"]),
+        (#/(?i)translat/#, ["character.bubble", "globe"]),
+        (#/(?i)comment|feedback/#, ["text.bubble", "quote.bubble"]),
+        (#/(?i)\block/#, ["lock", "key"]),
+        (#/(?i)calculator/#, ["plusminus", "percent"]),
+        (#/(?i)customers?|users?\b/#, ["person.2", "person.crop.circle"]),
+        (#/(?i)button/#, ["hand.tap", "cursorarrow.click"]),
+        (#/(?i)carousel/#, ["rectangle.stack", "square.stack"]),
+        (#/(?i)\bgraphs?\b/#, ["point.3.connected.trianglepath.dotted", "chart.xyaxis.line"]),
+        (#/(?i)semaphore|parallel|process(?:es)?\b|i\/o|operating system/#, ["cpu", "memorychip"]),
+        (#/(?i)upload/#, ["square.and.arrow.up", "arrow.up.circle"]),
+        (#/(?i)\btips?\b|\bideas?\b/#, ["lightbulb", "person.2.wave.2"]),
+        (#/(?i)\bmap\b/#, ["map", "point.topleft.down.to.point.bottomright.curvepath"]),
+        (#/(?i)evening/#, ["moon.stars", "moon"]),
+        (#/(?i)subscription|\bplans?\b/#, ["ticket", "crown"]),
+        (#/(?i)admin/#, ["person.badge.key", "gearshape"]),
+        (#/(?i)design|\bui\b|colou?r/#, ["paintpalette", "paintbrush", "paintbrush.pointed"]),
+        (#/(?i)website|\bsite\b|\bpage\b|\bseo\b/#, ["globe", "macwindow", "safari"]),
+        (#/(?i)analytics|report/#, ["chart.bar", "chart.pie", "chart.line.uptrend.xyaxis"]),
+        (#/(?i)store|product|\bsets?\b|order/#, ["shippingbox", "bag", "cart", "tag"]),
+        (#/(?i)\bgames?\b|poker/#, ["suit.spade", "suit.club", "suit.diamond", "suit.heart"]),
+        (#/(?i)study|exam|course/#, ["book", "graduationcap", "text.book.closed"]),
+        (#/(?i)set ?up|\bbuild\b|install/#, ["hammer", "wrench"]),
+        (#/(?i)algorithm|math|dynamic programming/#, ["function", "sum"]),
+        (#/(?i)github|\bcode\b|\bpush\b|\bgit\b|deploy|\bapi\b/#, ["chevron.left.forwardslash.chevron.right", "terminal", "curlybraces"]),
+        (#/(?i)\bbug\b|\bfix/#, ["wrench", "ladybug", "bandage"]),
+        (#/(?i)skill/#, ["puzzlepiece", "books.vertical", "square.stack"]),
+        (#/(?i)\btest|check/#, ["checklist", "checkmark.seal", "magnifyingglass"]),
+        (#/(?i)research/#, ["magnifyingglass", "binoculars"]),
+        (#/(?i)daily|calendar/#, ["calendar", "clock", "alarm"]),
     ]
     /// For titles that say nothing we know.
     private static let plain = ["star", "leaf", "flame", "bolt", "moon", "sun.max", "drop", "paperclip", "pin", "flag", "bell", "bookmark", "cube", "diamond", "hexagon", "scissors", "mappin", "seal", "triangle", "lightbulb", "square.on.circle", "ticket", "target", "umbrella"]
@@ -181,7 +181,7 @@ final class Desk {
         for (key, title) in added where !shown.contains(key) {
             if let c = (r.others + r.chats).first(where: { $0.main.key == key }) { circles.append(c) }
             // A chat that is no longer among the last ones in the app's list can still be opened.
-            else if key.hasPrefix("chat:") { circles.append(TalkBook.chat(String(key.dropFirst(5)), title: title, label: "לא ברשימת השיחות האחרונות")) }
+            else if key.hasPrefix("chat:") { circles.append(TalkBook.chat(String(key.dropFirst(5)), title: title, label: "Not in the list of recent chats")) }
         }
         circles = circles.filter { hidden[$0.main.key] == nil }.map { var c = $0; c.main = visible(c.main); return c }
         let place = Dictionary(order.enumerated().map { ($1, $0) }) { a, _ in a }
@@ -218,7 +218,7 @@ final class Desk {
         var below: Set<String> = [], belowTints: Set<String> = [tint]
         // Who comes first must not decide who gets which symbol, so they are dressed by age and put back in order.
         let dressed = t.children.enumerated().sorted { ($0.element.at, $0.element.key) < ($1.element.at, $1.element.key) }.map { i, c in
-            (i, bead(c, project: project, mark: nil, isCode: isCode, parent: (t.isProject ? "שרשור בפרויקט " : t.kind == .thread ? "סשן של " : "תת סשן של ") + (title.isEmpty ? project : title), &below, &belowTints))
+            (i, bead(c, project: project, mark: nil, isCode: isCode, parent: (t.isProject ? "Thread in " : t.kind == .thread ? "Session of " : "Sub-session of ") + (title.isEmpty ? project : title), &below, &belowTints))
         }.sorted { $0.0 < $1.0 }.map(\.1)
         return Bead(talk: t, project: project, title: title, symbol: symbols[t.key] ?? symbol, tint: tints[t.key] ?? tint, parent: parent, isCode: isCode, below: dressed)
     }

@@ -7,8 +7,8 @@ struct Target: Equatable {
     let key: String, title: String, note: String, about: String, link: String, symbol: String, tint: String
     var inside: String? = nil         // the project it is in
 
-    static let chat = Target(kind: .chat, key: "new:chat", title: "שיחה חדשה", note: "עבודה כללית", about: "", link: "claude://claude.ai/new", symbol: "bubble.left", tint: "blue")
-    static let code = Target(kind: .code, key: "new:code", title: "סשן חדש של Claude Code", note: "עבודה על המחשב", about: "", link: "claude://code/new", symbol: "chevron.left.forwardslash.chevron.right", tint: "gray")
+    static let chat = Target(kind: .chat, key: "new:chat", title: "New chat", note: "General work", about: "", link: "claude://claude.ai/new", symbol: "bubble.left", tint: "blue")
+    static let code = Target(kind: .code, key: "new:code", title: "New Claude Code session", note: "Work on this Mac", about: "", link: "claude://code/new", symbol: "chevron.left.forwardslash.chevron.right", tint: "gray")
 
     /// Every circle, and under a project its threads, the newest first.
     static func places(_ beads: [Bead]) -> [Target] {
@@ -17,10 +17,10 @@ struct Target: Equatable {
         }
         return beads.flatMap { b -> [Target] in
             let name = TreeView.name(b)
-            let own = make(b, b.talk.isProject ? "פרויקט" : b.talk.kind == .chat ? "שיחה" : "סשן Claude Code" + (b.project.isEmpty || b.project == name ? "" : " · " + b.project), nil)
+            let own = make(b, b.talk.isProject ? "Project" : b.talk.kind == .chat ? "Chat" : "Claude Code session" + (b.project.isEmpty || b.project == name ? "" : " · " + b.project), nil)
             guard b.talk.isProject else { return [own] }
             let threads = b.below.filter { $0.title != TalkBook.nameless && !$0.talk.link.isEmpty }.sorted { $0.talk.at > $1.talk.at }.prefix(12)
-            return [own] + threads.map { make($0, "שרשור · " + name, b.key) }
+            return [own] + threads.map { make($0, "Thread · " + name, b.key) }
         }.filter { !$0.link.isEmpty }
     }
 
@@ -52,7 +52,7 @@ final class Router {
             "\(i + 1). \(t.inside == nil ? "" : "    ")\(flat(t.title, 80)) (\(flat(t.note, 60)))" + (t.about.isEmpty ? "" : ": " + flat(t.about, 90))
         }.joined(separator: "\n")
         return """
-        A person wrote a note, usually in Hebrew. Decide which of their existing places it belongs to.
+        A person wrote a note, in any language. Decide which of their existing places it belongs to.
         Places, projects with their threads indented under them:
         \(list)
 
@@ -119,21 +119,21 @@ final class ComposePanel: ToolPanel, NSTextViewDelegate {
         override func draw(_ dirtyRect: NSRect) {
             drawing = true; defer { drawing = false }
             fill(bounds, 14, Ink.chip)
-            let d = NSRect(x: bounds.width - 12 - 30, y: bounds.midY - 15, width: 30, height: 30), right = d.minX - 11
+            let d = NSRect(x: 12, y: bounds.midY - 15, width: 30, height: 30), left = d.maxX + 11, wide = bounds.width - left - 14
             func lines(_ a: String, _ b: String) {
-                text(a, .systemFont(ofSize: 13, weight: .semibold), .labelColor, right: right, y: 8, max: right - 14)
-                text(b, .systemFont(ofSize: 11.5), Ink.soft, right: right, y: 27, max: right - 14)
+                text(a, .systemFont(ofSize: 13, weight: .semibold), .labelColor, left: left, y: 8, max: wide)
+                text(b, .systemFont(ofSize: 11.5), Ink.soft, left: left, y: 27, max: wide)
             }
             switch stage {
-            case .empty: clear(d, isHot: false); icon("arrow.triangle.branch", 13, Ink.soft, centerX: d.midX, centerY: d.midY); lines("לאן זה הולך?", "דופק יציע יעד אחרי שתכתוב")
-            case .asking: clear(d, isHot: false); icon("ellipsis", 13, Ink.soft, centerX: d.midX, centerY: d.midY); lines("בוחר יעד…", "אפשר גם לבחור לבד")
+            case .empty: clear(d, isHot: false); icon("arrow.triangle.branch", 13, Ink.soft, centerX: d.midX, centerY: d.midY); lines("Where does it go?", "Dofek suggests a place once you write")
+            case .asking: clear(d, isHot: false); icon("ellipsis", 13, Ink.soft, centerX: d.midX, centerY: d.midY); lines("Choosing a place…", "You can also choose it yourself")
             case .chosen(let t, let why):
                 draw(symbol: t.symbol, tint: t.tint, in: d, glyph: 13.5)
                 lines(t.title, [why, t.note].filter { !$0.isEmpty }.joined(separator: " · "))
                 let b = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 13, yRadius: 13); b.lineWidth = 1.5; Ink.unread.setStroke(); b.stroke()
             case .opened(let t, let isPasted):
                 draw(symbol: t.symbol, tint: t.tint, in: d, glyph: 13.5)
-                lines(isPasted ? "הטקסט הועתק" : "הטקסט מחכה ב-Claude", isPasted ? "ב-Claude: להדביק (\u{2066}⌘V\u{2069}) ולשלוח" : "נשאר ללחוץ Enter")
+                lines(isPasted ? "The text is copied" : "The text waits in Claude", isPasted ? "In Claude: paste it (⌘V) and send" : "Just press Enter there")
             }
         }
     }
@@ -160,12 +160,12 @@ final class ComposePanel: ToolPanel, NSTextViewDelegate {
         override func mouseUp(with event: NSEvent) { if from != nil, bounds.contains(convert(event.locationInWindow, from: nil)) { from = nil; onPress?() } }
         override func draw(_ dirtyRect: NSRect) {
             drawing = true; defer { drawing = false }
-            text("פרומפט חדש", .systemFont(ofSize: 16, weight: .semibold), .labelColor, right: bounds.width - 4, y: 9, max: 240)
-            let d = NSRect(x: 0, y: bounds.midY - 12, width: 24, height: 24)
+            text("New prompt", .systemFont(ofSize: 16, weight: .semibold), .labelColor, left: 4, y: 9, max: 240)
+            let d = NSRect(x: bounds.width - 24, y: bounds.midY - 12, width: 24, height: 24)
             clear(d, isHot: isHot); icon("xmark", 10, isHot ? .labelColor : Ink.soft, centerX: d.midX, centerY: d.midY)
         }
         override func accessibilityRole() -> NSAccessibility.Role? { .button }
-        override func accessibilityLabel() -> String? { "סגירת הפרומפט החדש" }
+        override func accessibilityLabel() -> String? { "Close the new prompt" }
         override func isAccessibilityElement() -> Bool { true }
         override func accessibilityPerformPress() -> Bool { onPress?(); return true }
     }
@@ -173,7 +173,7 @@ final class ComposePanel: ToolPanel, NSTextViewDelegate {
 
     private let router = Router()
     private let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 308, height: 92))
-    private let hint = NSTextField(labelWithString: "מה לעשות?")
+    private let hint = NSTextField(labelWithString: "What should be done?")
     let target = TargetView(frame: NSRect(x: 16, y: 98, width: 328, height: 50))
     private let how = NSTextField(labelWithString: "")
     private var go: NSButton!, chips: [NSButton] = []
@@ -188,7 +188,7 @@ final class ComposePanel: ToolPanel, NSTextViewDelegate {
     var words: String { text.string.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     init() {
-        super.init("פרומפט חדש", NSSize(width: 360, height: 306))
+        super.init("New prompt", NSSize(width: 360, height: 306))
         header.onPress = { [weak self] in self?.close() }
         body.addSubview(header)
 
@@ -197,29 +197,29 @@ final class ComposePanel: ToolPanel, NSTextViewDelegate {
         let scroll = NSScrollView(frame: NSRect(x: 22, y: 162, width: 316, height: 92))
         scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.scrollerStyle = .overlay
         text.isRichText = false; text.allowsUndo = true; text.drawsBackground = false; text.font = .systemFont(ofSize: 14); text.textColor = .labelColor
-        text.baseWritingDirection = .rightToLeft; text.alignment = .right; text.textContainerInset = NSSize(width: 2, height: 5)
+        text.baseWritingDirection = .natural; text.alignment = .natural; text.textContainerInset = NSSize(width: 2, height: 5)
         text.isVerticallyResizable = true; text.autoresizingMask = [.width]; text.textContainer?.widthTracksTextView = true
         text.isAutomaticQuoteSubstitutionEnabled = false; text.isAutomaticDashSubstitutionEnabled = false
-        text.setAccessibilityLabel("הפרומפט")
+        text.setAccessibilityLabel("The prompt")
         text.delegate = self
         scroll.documentView = text
         body.addSubview(scroll)
-        hint.font = .systemFont(ofSize: 14); hint.textColor = .placeholderTextColor; hint.alignment = .right; hint.frame = NSRect(x: 30, y: 228, width: 301, height: 20)
+        hint.font = .systemFont(ofSize: 14); hint.textColor = .placeholderTextColor; hint.alignment = .left; hint.frame = NSRect(x: 27, y: 228, width: 301, height: 20)
         body.addSubview(hint)
 
         target.onPress = { [weak self] in self.map { $0.choose($0.chips[2]) } }
         body.addSubview(target)
-        var right: CGFloat = 344
-        for (i, (name, wide)) in [("שיחה חדשה", 96), ("Claude Code", 104), ("יעד אחר…", 88)].enumerated() {
-            let b = Self.button(name, NSRect(x: right - CGFloat(wide), y: 62, width: CGFloat(wide), height: 26), isMain: false, self, #selector(choose))
+        var left: CGFloat = 16
+        for (i, (name, wide)) in [("New chat", 84), ("Claude Code", 104), ("Elsewhere…", 96)].enumerated() {
+            let b = Self.button(name, NSRect(x: left, y: 62, width: CGFloat(wide), height: 26), isMain: false, self, #selector(choose))
             b.attributedTitle = NSAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.labelColor])
-            b.tag = i; right -= CGFloat(wide) + 8
+            b.tag = i; left += CGFloat(wide) + 8
             body.addSubview(b); chips.append(b)
         }
-        go = Self.button("פתיחה ב-Claude", NSRect(x: 16, y: 16, width: 142, height: 32), isMain: true, self, #selector(open))
+        go = Self.button("Open in Claude", NSRect(x: 202, y: 16, width: 142, height: 32), isMain: true, self, #selector(open))
         body.addSubview(go)
-        how.font = .systemFont(ofSize: 11.5); how.textColor = Ink.soft; how.alignment = .right; how.frame = NSRect(x: 164, y: 16, width: 178, height: 32); how.maximumNumberOfLines = 2; how.cell?.wraps = true
-        how.baseWritingDirection = .rightToLeft
+        how.font = .systemFont(ofSize: 11.5); how.textColor = Ink.soft; how.alignment = .left; how.frame = NSRect(x: 18, y: 16, width: 178, height: 32); how.maximumNumberOfLines = 2; how.cell?.wraps = true
+        how.baseWritingDirection = .leftToRight
         body.addSubview(how)
         fit()
     }
@@ -239,9 +239,9 @@ final class ComposePanel: ToolPanel, NSTextViewDelegate {
         target.stage = stage
         var ready = false
         switch stage {
-        case .chosen(let t, _): ready = !words.isEmpty; how.stringValue = t.isPasted(words) ? "הטקסט יועתק, ושם מדביקים ושולחים" : "הטקסט יחכה שם, ונשאר ללחוץ Enter"
+        case .chosen(let t, _): ready = !words.isEmpty; how.stringValue = t.isPasted(words) ? "Copies the text. Paste it there and send" : "The text will wait there. Just press Enter"
         case .opened: how.stringValue = ""
-        case .empty, .asking: how.stringValue = "שום דבר לא נשלח מכאן"
+        case .empty, .asking: how.stringValue = "Nothing is sent from here"
         }
         go.isEnabled = ready; go.alphaValue = ready ? 1 : 0.4
     }
@@ -271,9 +271,9 @@ final class ComposePanel: ToolPanel, NSTextViewDelegate {
         route(words, places()) { [weak self] answer in
             guard let self, !self.isByHand, self.stage == .asking else { return }
             switch answer {
-            case .place(let t): self.stage = .chosen(t, "הצעה")
-            case .nowhere: self.stage = .chosen(.chat, "לא שייך למשהו קיים")
-            case .failed: self.stage = .chosen(.chat, "לא הצלחתי לבחור יעד")
+            case .place(let t): self.stage = .chosen(t, "Suggested")
+            case .nowhere: self.stage = .chosen(.chat, "Fits nothing that exists")
+            case .failed: self.stage = .chosen(.chat, "Could not choose a place")
             }
         }
     }
@@ -297,7 +297,7 @@ final class ComposePanel: ToolPanel, NSTextViewDelegate {
 
     // MARK: The place
 
-    func pick(_ t: Target) { pause?.cancel(); router.cancel(); isByHand = true; stage = .chosen(t, "בחרת") }
+    func pick(_ t: Target) { pause?.cancel(); router.cancel(); isByHand = true; stage = .chosen(t, "Your choice") }
     @objc private func choose(_ b: NSButton) {
         if b.tag == 0 { pick(.chat); return }
         if b.tag == 1 { pick(.code); return }
@@ -305,7 +305,6 @@ final class ComposePanel: ToolPanel, NSTextViewDelegate {
     }
     func menu(_ all: [Target]) -> NSMenu {
         let menu = NSMenu()
-        menu.userInterfaceLayoutDirection = .rightToLeft
         func item(_ t: Target, _ name: String? = nil) -> NSMenuItem {
             let i = ActionItem(String((name ?? t.title).prefix(60))) { [weak self] in self?.pick(t) }
             i.image = NSImage(systemSymbolName: Logo.full(t.symbol), accessibilityDescription: nil)
@@ -315,8 +314,7 @@ final class ComposePanel: ToolPanel, NSTextViewDelegate {
             let threads = all.filter { $0.inside == t.key }
             guard !threads.isEmpty else { menu.addItem(item(t)); continue }
             let i = item(t), sub = NSMenu()
-            sub.userInterfaceLayoutDirection = .rightToLeft
-            sub.addItem(item(t, "הפרויקט עצמו")); sub.addItem(.separator())
+            sub.addItem(item(t, "The project itself")); sub.addItem(.separator())
             for t in threads { sub.addItem(item(t)) }
             i.submenu = sub; menu.addItem(i)
         }

@@ -49,9 +49,9 @@ class InkView: NSView {
         color.setFill()
         NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius).fill()
     }
-    func dot(at rightEdge: CGFloat, _ top: CGFloat, _ color: NSColor) {
+    func dot(at left: CGFloat, _ top: CGFloat, _ color: NSColor) {
         color.setFill()
-        NSBezierPath(ovalIn: NSRect(x: rightEdge - 7, y: top, width: 7, height: 7)).fill()
+        NSBezierPath(ovalIn: NSRect(x: left, y: top, width: 7, height: 7)).fill()
     }
 
     private var symbols: [String: NSImage] = [:]
@@ -71,7 +71,7 @@ class InkView: NSView {
 
     static func digits(_ size: CGFloat) -> NSFont { .monospacedDigitSystemFont(ofSize: size, weight: .regular) }
 
-    // Shaping Hebrew text is the most expensive thing this app does, so finished lines are kept.
+    // Shaping text is the most expensive thing this app does, so finished lines are kept.
     private var lines: [String: (line: CTLine, width: CGFloat, ascent: CGFloat)] = [:]
 
     @discardableResult
@@ -81,7 +81,7 @@ class InkView: NSView {
         if lines[key] == nil {
             if lines.count > 500 { lines.removeAll() }
             let style = NSMutableParagraphStyle()
-            style.baseWritingDirection = .rightToLeft
+            style.baseWritingDirection = .natural
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: font, .paragraphStyle: style, NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]
             var line = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: attributes))

@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.hasShadow = false
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
-        window.title = "דופק"
+        window.title = "Dofek"
 
         let glass = NSVisualEffectView(frame: view.frame)
         glass.material = .popover
@@ -116,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Rests an imaginary pointer on each part and prints where the card opened, then checks that a window on top silences it.
     func checkHover() {
-        let ids = ["#cpu", "זיכרון", "part:זיכרון:Claude", "part:זיכרון:Docker", "part:דיסק:Docker", "#power", "item:Claude Code"]
+        let ids = ["#cpu", "Memory", "part:Memory:Claude", "part:Memory:Docker", "part:Disk:Docker", "#power", "item:Claude Code"]
         let cover = NSWindow(contentRect: window.frame, styleMask: .borderless, backing: .buffered, defer: false)
         cover.isReleasedWhenClosed = false
         func step(_ i: Int) {
@@ -370,16 +370,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.userInterfaceLayoutDirection = .rightToLeft
         func add(_ title: String, _ action: Selector) -> NSMenuItem {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: ""); item.target = self; menu.addItem(item); return item
         }
-        _ = add("פתיחת Activity Monitor", #selector(openMonitor))
-        add("הפעלה עם הדלקת המק", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
-        if notifier.isOn, notifier.isBlocked { _ = add("התראות חסומות. פתיחת ההגדרה שמאשרת אותן", #selector(openNoticeSettings)) }
-        else { add("התראות על דברים שנשכחו", #selector(toggleNotices)).state = notifier.isOn ? .on : .off }
+        _ = add("Open Activity Monitor", #selector(openMonitor))
+        add("Open at login", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
+        if notifier.isOn, notifier.isBlocked { _ = add("Notifications are blocked. Open the setting that allows them", #selector(openNoticeSettings)) }
+        else { add("Notify me about forgotten things", #selector(toggleNotices)).state = notifier.isOn ? .on : .off }
         menu.addItem(.separator())
-        _ = add("סגירת הווידג'ט", #selector(quit))
+        _ = add("Quit Dofek", #selector(quit))
     }
 
     static func openActivityMonitor() {

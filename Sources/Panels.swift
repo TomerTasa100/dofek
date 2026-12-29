@@ -5,7 +5,7 @@ class ToolPanel: NSObject, NSWindowDelegate {
     final class Window: NSPanel {
         override var canBecomeKey: Bool { true }
         override func cancelOperation(_ sender: Any?) { orderOut(nil); (delegate as? ToolPanel)?.closed() }
-        /// The app has no menu bar of its own, and the usual editing keys come from there. By place on the keyboard, so that Hebrew works too.
+        /// The app has no menu bar of its own, and the usual editing keys come from there. By place on the keyboard, so that they work in every layout.
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
             let held = event.modifierFlags.intersection([.command, .shift, .option, .control])
             let action: Selector? = held == .command ? [0: #selector(NSText.selectAll(_:)), 6: Selector(("undo:")), 7: #selector(NSText.cut(_:)), 8: #selector(NSText.copy(_:)), 9: #selector(NSText.paste(_:))][event.keyCode]
@@ -55,7 +55,7 @@ class ToolPanel: NSObject, NSWindowDelegate {
 
     static func field(_ placeholder: String, _ frame: NSRect) -> NSTextField {
         let f = NSTextField(frame: frame)
-        f.placeholderString = placeholder; f.alignment = .right; f.baseWritingDirection = .rightToLeft; f.font = .systemFont(ofSize: 13); f.bezelStyle = .roundedBezel
+        f.placeholderString = placeholder; f.alignment = .left; f.baseWritingDirection = .natural; f.font = .systemFont(ofSize: 13); f.bezelStyle = .roundedBezel
         return f
     }
     /// A capsule: blue for the main one, gray for the others.
@@ -90,21 +90,20 @@ final class LookPanel: ToolPanel, NSTextFieldDelegate {
 
     private var tell: (Change) -> Void = { _ in }
     private let preview = Preview(frame: NSRect(x: 122, y: 380, width: 76, height: 76))
-    private let name = ToolPanel.field("שם", NSRect(x: 40, y: 338, width: 240, height: 30))
+    private let name = ToolPanel.field("Name", NSRect(x: 40, y: 338, width: 240, height: 30))
     private let scroll = NSScrollView(frame: NSRect(x: 16, y: 66, width: 296, height: 224))
     private var tint = "gray", symbol = ""
     private var swatches: [NSButton] = [], symbols: [NSButton] = []
 
     init() {
-        super.init("עריכת עיגול", Self.size)
+        super.init("Edit a circle", Self.size)
         let w = Self.size.width
         name.delegate = self; name.alignment = .center; name.font = .systemFont(ofSize: 15, weight: .semibold)
         body.addSubview(preview); body.addSubview(name)
-        // The first is on the right, as Hebrew reads.
         for i in Tint.names.indices {
             let b = NSButton(title: "", target: self, action: #selector(pickTint))
             b.isBordered = false; b.tag = i; b.imagePosition = .imageOnly; b.toolTip = Tint.titles[i]; b.setAccessibilityLabel(Tint.titles[i])
-            b.frame = NSRect(x: w - 16 - CGFloat(i + 1) * 22.15, y: 302, width: 22, height: 22)
+            b.frame = NSRect(x: 16 + CGFloat(i) * 22.15, y: 302, width: 22, height: 22)
             body.addSubview(b); swatches.append(b)
         }
         let all = Logo.choices, grid = Grid(frame: NSRect(x: 0, y: 0, width: CGFloat(Self.columns) * Self.cell, height: CGFloat((all.count + Self.columns - 1) / Self.columns) * Self.cell))
@@ -112,17 +111,17 @@ final class LookPanel: ToolPanel, NSTextFieldDelegate {
             let b = NSButton(title: "", target: self, action: #selector(pickSymbol))
             b.isBordered = false; b.tag = i; b.imagePosition = .imageOnly; b.wantsLayer = true; b.layer?.cornerRadius = 20
             b.image = NSImage(systemSymbolName: Logo.full(s), accessibilityDescription: s); b.symbolConfiguration = .init(pointSize: 18, weight: .medium)
-            b.frame = NSRect(x: grid.frame.width - CGFloat(i % Self.columns + 1) * Self.cell + 4, y: CGFloat(i / Self.columns) * Self.cell + 4, width: 40, height: 40)
+            b.frame = NSRect(x: CGFloat(i % Self.columns) * Self.cell + 4, y: CGFloat(i / Self.columns) * Self.cell + 4, width: 40, height: 40)
             grid.addSubview(b); symbols.append(b)
         }
         scroll.documentView = grid; scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.scrollerStyle = .overlay; scroll.autohidesScrollers = true
         body.addSubview(scroll)
-        body.addSubview(Self.button("סיום", NSRect(x: w / 2 + 5, y: 16, width: w / 2 - 21, height: 36), isMain: true, self, #selector(finish)))
-        body.addSubview(Self.button("הסתרה", NSRect(x: 16, y: 16, width: w / 2 - 21, height: 36), isMain: false, self, #selector(hide)))
+        body.addSubview(Self.button("Done", NSRect(x: w / 2 + 5, y: 16, width: w / 2 - 21, height: 36), isMain: true, self, #selector(finish)))
+        body.addSubview(Self.button("Hide", NSRect(x: 16, y: 16, width: w / 2 - 21, height: 36), isMain: false, self, #selector(hide)))
         let back = NSButton(title: "", target: self, action: #selector(reset))
-        back.isBordered = false; back.imagePosition = .imageOnly; back.toolTip = "חזרה לשם, לצבע וללוגו המקוריים"; back.contentTintColor = .secondaryLabelColor
-        back.image = NSImage(systemSymbolName: "arrow.uturn.backward", accessibilityDescription: "ברירת מחדל"); back.symbolConfiguration = .init(pointSize: 14, weight: .semibold)
-        back.frame = NSRect(x: 14, y: Self.size.height - 44, width: 30, height: 30)
+        back.isBordered = false; back.imagePosition = .imageOnly; back.toolTip = "Back to the original name, color and symbol"; back.contentTintColor = .secondaryLabelColor
+        back.image = NSImage(systemSymbolName: "arrow.uturn.backward", accessibilityDescription: "Default"); back.symbolConfiguration = .init(pointSize: 14, weight: .semibold)
+        back.frame = NSRect(x: w - 44, y: Self.size.height - 44, width: 30, height: 30)
         body.addSubview(back)
     }
 
@@ -168,12 +167,12 @@ final class AddPanel: ToolPanel, NSTextFieldDelegate, NSTableViewDataSource, NST
     /// Everything that can be on the strip and is not there by itself, and what was hidden from it.
     static func choices(_ reading: Reading, _ desk: Desk, shown: [Bead]) -> [Choice] {
         let shown = Set(shown.map(\.key))
-        var result: [Choice] = desk.hidden.map { Choice(key: $0.key, title: $0.value, note: "הוסתר מהחלון", symbol: "eye.slash", isShown: false, at: .distantFuture) }
+        var result: [Choice] = desk.hidden.map { Choice(key: $0.key, title: $0.value, note: "Hidden from the strip", symbol: "eye.slash", isShown: false, at: .distantFuture) }
         for c in reading.chats + reading.others + reading.circles where desk.hidden[c.main.key] == nil {
             let isHere = shown.contains(c.main.key)
             guard !isHere || desk.added[c.main.key] != nil else { continue }
-            let kind = c.main.kind == .chat ? "שיחה בצ'אט" : c.main.isProject ? "פרויקט" : "סשן Claude Code"
-            result.append(Choice(key: c.main.key, title: c.main.title, note: kind + (c.project.isEmpty || c.main.isProject ? "" : ", " + c.project) + ", לפני " + duration(max(60, Date().timeIntervalSince(c.main.at))),
+            let kind = c.main.kind == .chat ? "Chat" : c.main.isProject ? "Project" : "Claude Code session"
+            result.append(Choice(key: c.main.key, title: c.main.title, note: kind + (c.project.isEmpty || c.main.isProject ? "" : ", " + c.project) + ", " + duration(max(60, Date().timeIntervalSince(c.main.at))) + " ago",
                                  symbol: c.main.kind == .chat ? "bubble.left" : c.main.isProject ? "square.stack" : "chevron.left.forwardslash.chevron.right", isShown: isHere, at: c.main.at))
         }
         return result.sorted { $0.at > $1.at }
@@ -181,15 +180,15 @@ final class AddPanel: ToolPanel, NSTextFieldDelegate, NSTableViewDataSource, NST
 
     private var all: () -> [Choice] = { [] }, tell: (Choice) -> Void = { _ in }
     private var rows: [Choice] = []
-    private let search = ToolPanel.field("חיפוש, או קישור לשיחה", NSRect(x: 18, y: 404, width: 324, height: 28))
+    private let search = ToolPanel.field("Search, or paste a link to a chat", NSRect(x: 18, y: 404, width: 324, height: 28))
     private let table = NSTableView()
 
     init() {
-        super.init("הוספת סשן או שיחה", NSSize(width: 360, height: 482))
-        let title = NSTextField(labelWithString: "הוספה")
-        title.font = .systemFont(ofSize: 16, weight: .semibold); title.alignment = .right; title.frame = NSRect(x: 60, y: 444, width: 280, height: 22)
+        super.init("Add a session or chat", NSSize(width: 360, height: 482))
+        let title = NSTextField(labelWithString: "Add")
+        title.font = .systemFont(ofSize: 16, weight: .semibold); title.alignment = .left; title.frame = NSRect(x: 20, y: 444, width: 280, height: 22)
         body.addSubview(title)
-        body.addSubview(Self.button("סיום", NSRect(x: 18, y: 441, width: 68, height: 28), isMain: true, self, #selector(finish)))
+        body.addSubview(Self.button("Done", NSRect(x: 274, y: 441, width: 68, height: 28), isMain: true, self, #selector(finish)))
         search.delegate = self
         body.addSubview(search)
         let scroll = NSScrollView(frame: NSRect(x: 8, y: 14, width: 344, height: 380))
@@ -214,7 +213,7 @@ final class AddPanel: ToolPanel, NSTextFieldDelegate, NSTableViewDataSource, NST
         let words = search.stringValue.trimmingCharacters(in: .whitespaces), known = all()
         if let m = words.lowercased().firstMatch(of: #/chat\/([0-9a-f]{8}-[0-9a-f-]{27})/#) {
             let key = "chat:" + m.1
-            rows = [known.first { $0.key == key } ?? Choice(key: key, title: "שיחה מקישור", note: "אפשר לתת לה שם במצב עריכה", symbol: "link", isShown: false, at: Date())]
+            rows = [known.first { $0.key == key } ?? Choice(key: key, title: "Chat from a link", note: "You can name it while editing", symbol: "link", isShown: false, at: Date())]
         } else {
             rows = known.filter { c in words.isEmpty || words.split(separator: " ").allSatisfy { (c.title + " " + c.note).localizedCaseInsensitiveContains($0) } }
         }
@@ -238,12 +237,12 @@ final class AddPanel: ToolPanel, NSTextFieldDelegate, NSTableViewDataSource, NST
         override func draw(_ dirtyRect: NSRect) {
             guard let c = choice else { return }
             drawing = true; defer { drawing = false }
-            let right = bounds.width - 12
-            icon(Logo.full(c.symbol), 13, Ink.soft, centerX: right - 9, centerY: 21)
-            text(c.title.isEmpty ? "בלי שם" : c.title, .systemFont(ofSize: 13, weight: .medium), .labelColor, right: right - 28, y: 5, max: right - 28 - 44)
-            text(c.note, .systemFont(ofSize: 11.5), Ink.soft, right: right - 28, y: 23, max: right - 28 - 44)
-            fill(NSRect(x: 14, y: 10, width: 22, height: 22), 11, c.isShown ? Ink.chipHover : Ink.news)
-            icon(c.isShown ? "checkmark" : "plus", 11, c.isShown ? .labelColor : .white, centerX: 25, centerY: 21, weight: .bold)
+            let left: CGFloat = 40, wide = bounds.width - left - 44
+            icon(Logo.full(c.symbol), 13, Ink.soft, centerX: 21, centerY: 21)
+            text(c.title.isEmpty ? "Unnamed" : c.title, .systemFont(ofSize: 13, weight: .medium), .labelColor, left: left, y: 5, max: wide)
+            text(c.note, .systemFont(ofSize: 11.5), Ink.soft, left: left, y: 23, max: wide)
+            fill(NSRect(x: bounds.width - 36, y: 10, width: 22, height: 22), 11, c.isShown ? Ink.chipHover : Ink.news)
+            icon(c.isShown ? "checkmark" : "plus", 11, c.isShown ? .labelColor : .white, centerX: bounds.width - 25, centerY: 21, weight: .bold)
         }
     }
 }

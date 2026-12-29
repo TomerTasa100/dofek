@@ -2,7 +2,7 @@ import AppKit
 
 enum Click: Equatable { case page(URL), folder(String), more, start(Closed), trashAccess }
 
-/// Draws the whole widget in one pass, right to left. Every line that can be acted on leaves a Target behind,
+/// Draws the whole widget in one pass. Every line that can be acted on leaves a Target behind,
 /// and the mouse code only ever looks at those.
 final class WidgetView: InkView, NSViewToolTipOwner {
     static let width: CGFloat = 344   // the same as a medium Apple widget, or two small ones side by side
@@ -172,7 +172,7 @@ final class WidgetView: InkView, NSViewToolTipOwner {
     }
 
     private func heading(_ title: String) {
-        text(title, .systemFont(ofSize: 11.5, weight: .semibold), Ink.note, right: right, y: y, max: 200)
+        text(title, .systemFont(ofSize: 11.5, weight: .semibold), Ink.note, left: left, y: y, max: 200)
         y += 22
     }
 
@@ -180,21 +180,21 @@ final class WidgetView: InkView, NSViewToolTipOwner {
 
     private var verdict: (text: String, color: NSColor) {
         let s = snapshot
-        if s.thermal.rawValue >= 2 { return ("המק מאט מחום", Ink.hard) }
-        if s.pressure >= 4 { return ("הזיכרון נגמר", Ink.hard) }
-        if s.pressure >= 2 { return ("הזיכרון צפוף", Ink.busy) }
-        if s.cpu > 0.75 || s.gpu > 0.9 { return ("המק במאמץ", Ink.hard) }
-        if s.cpu > 0.3 || s.gpu > 0.5 { return ("המק עובד", Ink.busy) }
-        return ("המק רגוע", Ink.calm)
+        if s.thermal.rawValue >= 2 { return ("Too hot", Ink.hard) }
+        if s.pressure >= 4 { return ("Memory full", Ink.hard) }
+        if s.pressure >= 2 { return ("Memory tight", Ink.busy) }
+        if s.cpu > 0.75 || s.gpu > 0.9 { return ("Under load", Ink.hard) }
+        if s.cpu > 0.3 || s.gpu > 0.5 { return ("Working", Ink.busy) }
+        return ("All calm", Ink.calm)
     }
 
     private func effort() {
         let s = snapshot, state = verdict
         if drawing { targets.append(Target(id: "#cpu", rect: NSRect(x: 0, y: 0, width: bounds.width, height: y + 50), detail: .cpu)) }
-        text(state.text, .systemFont(ofSize: 21, weight: .semibold), .labelColor, right: right, y: y, max: 145)
-        text("מעבד \(percent(s.cpu)), גרפי \(percent(s.gpu))", Self.digits(12), .secondaryLabelColor, right: right, y: y + 27, max: 145)
+        text(state.text, .systemFont(ofSize: 21, weight: .semibold), .labelColor, left: left, y: y, max: 145)
+        text("CPU \(percent(s.cpu)), GPU \(percent(s.gpu))", Self.digits(12), .secondaryLabelColor, left: left, y: y + 27, max: 145)
         if drawing, !s.cores.isEmpty {
-            let r = NSRect(x: left, y: y + 1, width: 150, height: 40), step = r.width / CGFloat(s.cores.count), w = min(5, step - 2)
+            let r = NSRect(x: right - 150, y: y + 1, width: 150, height: 40), step = r.width / CGFloat(s.cores.count), w = min(5, step - 2)
             for (i, load) in s.cores.enumerated() {
                 let x = r.minX + CGFloat(i) * step + (step - w) / 2, h = max(w, r.height * CGFloat(min(1, load)))
                 fill(NSRect(x: x, y: r.minY, width: w, height: r.height), w / 2, Ink.track)
@@ -210,8 +210,8 @@ final class WidgetView: InkView, NSViewToolTipOwner {
 
     private func gauge(_ title: String, _ value: String, valueColor: NSColor = .secondaryLabelColor, _ parts: [Part], used: Double, total: Double, detail: Detail.Kind) {
         let top = y
-        text(title, .systemFont(ofSize: 13, weight: .medium), .labelColor, right: right, y: y, max: 100)
-        text(value, Self.digits(12), valueColor, left: left, y: y + 1, max: 190)
+        text(title, .systemFont(ofSize: 13, weight: .medium), .labelColor, left: left, y: y, max: 100)
+        text(value, Self.digits(12), valueColor, right: right, y: y + 1, max: 190)
         y += 22
         if drawing {
             targets.append(Target(id: title, rect: NSRect(x: 0, y: top - 2, width: bounds.width, height: 56), detail: detail))
@@ -221,15 +221,15 @@ final class WidgetView: InkView, NSViewToolTipOwner {
             Ink.track.setFill(); r.fill()
             // Memory counts compressed pages at full size, so the parts together can exceed what is really in use.
             let sum = parts.map(\.size).reduce(0, +), fit = min(1, used / max(1, sum))
-            var x = r.maxX
+            var x = r.minX
             // The part under the pointer keeps its color and the others step back.
             let picked = parts.contains { hovered == partID(title, $0) }
             for part in parts {
                 let w = r.width * CGFloat(part.size * fit / max(1, total))
                 (picked && hovered != partID(title, part) ? part.color.withAlphaComponent(0.35) : part.color).setFill()
-                targets.append(Target(id: partID(title, part), rect: NSRect(x: x - w, y: r.minY - 5, width: w, height: r.height + 9), detail: part.detail))
-                NSRect(x: x - w + 1.5, y: r.minY, width: max(1, w - 1.5), height: r.height).fill()
-                x -= w
+                targets.append(Target(id: partID(title, part), rect: NSRect(x: x, y: r.minY - 5, width: w, height: r.height + 9), detail: part.detail))
+                NSRect(x: x, y: r.minY, width: max(1, w - 1.5), height: r.height).fill()
+                x += w
             }
             NSGraphicsContext.restoreGraphicsState()
         }
@@ -240,12 +240,12 @@ final class WidgetView: InkView, NSViewToolTipOwner {
         let widths = parts.map { text($0.name + " " + short($0.size), Self.digits(11), .secondaryLabelColor, right: 0, y: 0, max: 140) + 11 }
         drawing = was
         let gap = parts.count < 2 ? 0 : min(12, max(4, (right - left - widths.reduce(0, +)) / CGFloat(parts.count - 1)))
-        var x = right
+        var x = left
         for (part, w) in zip(parts, widths) {
             if drawing { dot(at: x, y + 4, part.color) }
-            text(part.name + " " + short(part.size), Self.digits(11), hovered == partID(title, part) ? .labelColor : .secondaryLabelColor, right: x - 11, y: y, max: 140)
-            if drawing { targets.append(Target(id: partID(title, part), rect: NSRect(x: x - w - gap / 2, y: y - 2, width: w + gap, height: 20), detail: part.detail)) }
-            x -= w + gap
+            text(part.name + " " + short(part.size), Self.digits(11), hovered == partID(title, part) ? .labelColor : .secondaryLabelColor, left: x + 11, y: y, max: 140)
+            if drawing { targets.append(Target(id: partID(title, part), rect: NSRect(x: x - gap / 2, y: y - 2, width: w + gap, height: 20), detail: part.detail)) }
+            x += w + gap
         }
         y += 25
     }
@@ -257,11 +257,11 @@ final class WidgetView: InkView, NSViewToolTipOwner {
         let known = min(used, Double(s.claudeMemory + s.modelMemory + s.dockerMemory))
         let parts = [
             Part(name: "Claude", size: Double(s.claudeMemory), color: Ink.claude, detail: .claude),
-            Part(name: "מודלים", size: Double(s.modelMemory), color: Ink.models, detail: .models),
+            Part(name: "Models", size: Double(s.modelMemory), color: Ink.models, detail: .models),
             Part(name: "Docker", size: Double(s.dockerMemory), color: Ink.docker, detail: .docker),
-            Part(name: "שאר המק", size: used - known, color: Ink.other, detail: .otherMemory),
+            Part(name: "Other", size: used - known, color: Ink.other, detail: .otherMemory),
         ].filter { $0.size > 200_000_000 }
-        gauge("זיכרון", "\(short(used)) מתוך " + unit(short(total) + " GB"), parts, used: used, total: total, detail: .memory)
+        gauge("Memory", "\(short(used)) of \(short(total)) GB", parts, used: used, total: total, detail: .memory)
     }
 
     private func disk() {
@@ -270,19 +270,19 @@ final class WidgetView: InkView, NSViewToolTipOwner {
         let gb = 1e9 / 1_073_741_824   // disks are sold and shown in decimal gigabytes; short() divides by binary ones
         let used = Double(d.total - d.free), docker = Double(d.docker ?? 0), trash = Double(d.trash ?? 0)
         let parts = [
-            Part(name: "Docker", size: docker / gb, color: Ink.docker, detail: .dockerDisk), Part(name: "פח", size: trash / gb, color: Ink.trash),
-            Part(name: "שאר הדיסק", size: max(0, used - docker - trash) / gb, color: Ink.other, detail: .otherDisk),
+            Part(name: "Docker", size: docker / gb, color: Ink.docker, detail: .dockerDisk), Part(name: "Trash", size: trash / gb, color: Ink.trash),
+            Part(name: "Other", size: max(0, used - docker - trash) / gb, color: Ink.other, detail: .otherDisk),
         ].filter { $0.size > 100_000_000 }
         let freeShare = Double(d.free) / Double(d.total)
         let start = y
-        gauge("דיסק", "פנויים " + unit(short(Double(d.free) / gb) + " GB"), valueColor: freeShare < 0.05 ? Ink.hard : freeShare < 0.12 ? Ink.busy : .secondaryLabelColor,
+        gauge("Disk", "\(short(Double(d.free) / gb)) GB free", valueColor: freeShare < 0.05 ? Ink.hard : freeShare < 0.12 ? Ink.busy : .secondaryLabelColor,
               parts, used: used / gb, total: Double(d.total) / gb, detail: .disk)
         if d.trash == nil {
-            let w = text("פח: בלי הרשאה", Self.digits(11), Ink.note, left: left, y: start + 37, max: 110)
+            let w = text("Trash: no access", Self.digits(11), Ink.note, right: right, y: start + 37, max: 110)
             if drawing {
-                targets.append(Target(id: "#trash", rect: NSRect(x: left - 4, y: start + 34, width: w + 8, height: 20),
-                    tip: "לחיצה פותחת את ההגדרה שמאפשרת למדוד את הפח.\nההרשאה נקראת Full Disk Access, והיא רשות.", click: .trashAccess))
-                if hovered == "#trash" { Ink.note.setFill(); NSRect(x: left, y: start + 52, width: w, height: 1).fill() }
+                targets.append(Target(id: "#trash", rect: NSRect(x: right - w - 4, y: start + 34, width: w + 8, height: 20),
+                    tip: "Click to open the setting that lets Dofek measure the Trash.\nIt is called Full Disk Access, and it is optional.", click: .trashAccess))
+                if hovered == "#trash" { Ink.note.setFill(); NSRect(x: right - w, y: start + 52, width: w, height: 1).fill() }
             }
         }
     }
@@ -294,29 +294,29 @@ final class WidgetView: InkView, NSViewToolTipOwner {
         if drawing { targets.append(Target(id: "#power", rect: NSRect(x: 0, y: y - 4, width: bounds.width, height: 24), detail: .power)) }
         let heat: (String, String, NSColor)
         switch s.thermal {
-        case .nominal: heat = ("thermometer.low", "חום תקין", .secondaryLabelColor)
-        case .fair: heat = ("thermometer.medium", "מתחמם מעט", Ink.busy)
-        case .serious: heat = ("thermometer.high", "חם, המק מאט", Ink.hard)
-        default: heat = ("thermometer.high", "חם מאוד, המק מאט", Ink.hard)
+        case .nominal: heat = ("thermometer.low", "Normal heat", .secondaryLabelColor)
+        case .fair: heat = ("thermometer.medium", "Warming up", Ink.busy)
+        case .serious: heat = ("thermometer.high", "Hot, slowing down", Ink.hard)
+        default: heat = ("thermometer.high", "Very hot, slowing", Ink.hard)
         }
-        icon(heat.0, 13, heat.2, centerX: right - 6, centerY: y + 8)
-        text(heat.1, Self.digits(12), heat.2, right: right - 17, y: y, max: 130)
+        icon(heat.0, 13, heat.2, centerX: left + 6, centerY: y + 8)
+        text(heat.1, Self.digits(12), heat.2, left: left + 17, y: y, max: 130)
 
         if let b = s.battery {
             let low = b.onBattery && b.percent <= 20
             let color = low ? Ink.hard : NSColor.secondaryLabelColor
             var words = "\(b.percent)%"
-            if b.onBattery { words += b.minutesLeft.map { ", עוד " + ($0 < 60 ? duration(Double($0) * 60) : String(format: "%d:%02d שעות", $0 / 60, $0 % 60)) } ?? ", על סוללה" }
-            else { words += b.charging ? ", נטען" : ", מחובר לחשמל" }
+            if b.onBattery { words += b.minutesLeft.map { ", " + ($0 < 60 ? duration(Double($0) * 60) : String(format: "%d:%02d", $0 / 60, $0 % 60)) + " left" } ?? ", on battery" }
+            else { words += b.charging ? ", charging" : ", plugged in" }
             let symbol = !b.onBattery ? "battery.100percent.bolt" : b.percent > 80 ? "battery.100percent" : b.percent > 60 ? "battery.75percent"
                 : b.percent > 35 ? "battery.50percent" : b.percent > 12 ? "battery.25percent" : "battery.0percent"
-            let w = text(words, Self.digits(12), color, left: left, y: y, max: 170)
-            icon(symbol, 13, color, centerX: left + w + 16, centerY: y + 8)
+            let w = text(words, Self.digits(12), color, right: right, y: y, max: 170)
+            icon(symbol, 13, color, centerX: right - w - 16, centerY: y + 8)
         }
         y += 18
         if let b = s.battery, b.onBattery, let top = s.hungriest {
             y += 4
-            row(Item(title: "מרוקן את הסוללה", detail: "\(top.name)\u{200F}, \(String(format: "%.1f", top.watts)) ואט", tooltip: ""), bold: false, detail: .power)
+            row(Item(title: "Drains the battery", detail: "\(top.name), \(String(format: "%.1f", top.watts)) W", tooltip: ""), bold: false, detail: .power)
             y -= 2
         }
     }
@@ -326,15 +326,14 @@ final class WidgetView: InkView, NSViewToolTipOwner {
     private func activity() {
         let s = snapshot
         if let top = s.heaviest {
-            // The mark after the name keeps the number and the Hebrew in reading order next to an English name.
-            row(Item(title: "הכי עמוס עכשיו", detail: "\(top.name)\u{200F}, \(coresText(top.cores))", tooltip: ""), valueColor: Ink.busy, detail: .cpu)
+            row(Item(title: "Busiest now", detail: "\(top.name), \(coresText(top.cores))", tooltip: ""), valueColor: Ink.busy, detail: .cpu)
         }
-        let working = s.workingSessions == 0 ? "אף אחת לא עובדת" : s.workingSessions == 1 ? "אחת עובדת" : "\(s.workingSessions) עובדות"
+        let working = s.workingSessions == 0 ? "none working" : "\(s.workingSessions) working"
         row(Item(title: "Claude Code",
-                 detail: s.sessions == 0 ? "אין שיחות פתוחות" : s.sessions == 1 ? "שיחה אחת, " + (s.workingSessions == 0 ? "לא עובדת" : "עובדת") : "\(s.sessions) שיחות, \(working)",
+                 detail: s.sessions == 0 ? "No open sessions" : s.sessions == 1 ? "1 session, " + (s.workingSessions == 0 ? "idle" : "working") : "\(s.sessions) sessions, \(working)",
                  tooltip: ""), dot: Ink.claude, detail: .claude)
         if let c = s.commands { row(c, dot: Ink.claude, valueColor: c.alert == .stale ? Ink.busy : .secondaryLabelColor) }
-        if s.models.isEmpty { row(Item(title: "מודלים", detail: "אין מודל טעון", tooltip: ""), dot: Ink.models) }
+        if s.models.isEmpty { row(Item(title: "Models", detail: "None loaded", tooltip: ""), dot: Ink.models) }
         for m in s.models { row(m, dot: Ink.models) }
         y -= 2
     }
@@ -343,14 +342,14 @@ final class WidgetView: InkView, NSViewToolTipOwner {
 
     private func openNow(_ shown: Int) {
         let s = snapshot
-        heading("פתוח עכשיו")
+        heading("Open now")
         if s.projects.isEmpty, s.others.isEmpty {
-            text("שום פרויקט לא נשאר פתוח", .systemFont(ofSize: 13), .secondaryLabelColor, right: right, y: y, max: 280)
+            text("No project was left open", .systemFont(ofSize: 13), .secondaryLabelColor, left: left, y: y, max: 280)
             y += 22
         }
         for p in s.projects.prefix(shown) { project(p) }
         if s.projects.count > shown || canFold {
-            row(Item(title: canFold ? "הצגת פחות" : s.projects.count - shown == 1 ? "ועוד פרויקט אחד" : "ועוד \(s.projects.count - shown) פרויקטים", detail: "",
+            row(Item(title: canFold ? "Show less" : s.projects.count - shown == 1 ? "1 more project" : "\(s.projects.count - shown) more projects", detail: "",
                      tooltip: s.projects.dropFirst(shown).map(\.name).joined(separator: "\n")), id: "#more", titleColor: .secondaryLabelColor, click: .more)
         }
         for item in s.others {
@@ -369,22 +368,22 @@ final class WidgetView: InkView, NSViewToolTipOwner {
         let single = p.services.count == 1
         let buttonWidth: CGFloat = single ? 62 : 96
         let valueWidth = control(id: id, value: busy ? coresText(p.cores) : duration(p.age), color: busy || p.isStale ? Ink.busy : .secondaryLabelColor,
-                                 offer: single ? "סגירה" : "סגירת הכול", confirm: single ? "לסגור?" : "לסגור הכול?", buttonWidth: buttonWidth, canStop: true)
-        let titleWidth = text(p.name, .systemFont(ofSize: 13, weight: .semibold), .labelColor, right: right, y: y, max: right - left - valueWidth - 30)
-        if hovered == id, p.folder != nil { icon("folder", 11, .secondaryLabelColor, centerX: right - titleWidth - 13, centerY: y + 8) }
+                                 offer: single ? "Close" : "Close all", confirm: single ? "Close?" : "Close all?", buttonWidth: buttonWidth, canStop: true)
+        let titleWidth = text(p.name, .systemFont(ofSize: 13, weight: .semibold), .labelColor, left: left, y: y, max: right - left - valueWidth - 30)
+        if hovered == id, p.folder != nil { icon("folder", 11, .secondaryLabelColor, centerX: left + titleWidth + 13, centerY: y + 8) }
         if drawing {
             targets.append(Target(
                 id: id, rect: NSRect(x: 0, y: top - 3, width: bounds.width, height: 22),
-                tip: (p.folder.map { "לחיצה פותחת את התיקייה\n" + $0.replacingOccurrences(of: NSHomeDirectory(), with: "~") + "\n" } ?? "") + "פתוח כבר " + duration(p.age),
-                click: p.folder.map(Click.folder), stop: p.stop, stopRect: NSRect(x: 0, y: top - 3, width: margin + buttonWidth + 4, height: 22), closed: Closed(p)))
+                tip: (p.folder.map { "Click to open the folder\n" + $0.replacingOccurrences(of: NSHomeDirectory(), with: "~") + "\n" } ?? "") + "Open for " + duration(p.age),
+                click: p.folder.map(Click.folder), stop: p.stop, stopRect: NSRect(x: bounds.width - margin - buttonWidth - 4, y: top - 3, width: margin + buttonWidth + 4, height: 22), closed: Closed(p)))
         }
         y += 22
-        var x = right
+        var x = left
         for s in p.services {
             let w = chipWidth(s)
-            if x - w < left, x < right { x = right; y += 26 }
-            chip(s, of: p, at: NSRect(x: max(left, x - w), y: y, width: min(w, right - left), height: 21))
-            x -= w + 6
+            if x + w > right, x > left { x = left; y += 26 }
+            chip(s, of: p, at: NSRect(x: x, y: y, width: min(w, right - left), height: 21))
+            x += w + 6
         }
         y += 33
     }
@@ -401,46 +400,46 @@ final class WidgetView: InkView, NSViewToolTipOwner {
         guard drawing else { return }
         let ink: NSColor = isArmed ? .white : isTunnel ? Ink.hard : .labelColor
         fill(r, r.height / 2, isArmed ? Ink.stop : isHovered ? Ink.chipHover : isTunnel ? Ink.exposed : Ink.chip)
-        let label = state == .closing ? "נסגר…" : isArmed ? (state == .refused ? "בכוח?" : "לסגור?") : state == .refused ? "לא נסגר" : s.label
+        let label = state == .closing ? "Closing…" : isArmed ? (state == .refused ? "Force?" : "Close?") : state == .refused ? "Still open" : s.label
         // The leading symbol says what it is; under the pointer it turns into the close button.
         let symbol = isHovered || isArmed ? "xmark" : isTunnel ? "globe" : s.kind == .server ? "terminal.fill" : "shippingbox.fill"
         icon(symbol, isHovered || isArmed ? 9.5 : 9, isArmed ? .white : isTunnel ? Ink.hard : isHovered ? .labelColor : s.kind == .container ? Ink.docker : Ink.note,
-             centerX: r.maxX - 13, centerY: r.midY)
-        text(label, Self.digits(11.5), ink, right: r.maxX - 23, y: r.minY + 3, max: r.width - 30)
+             centerX: r.minX + 13, centerY: r.midY)
+        text(label, Self.digits(11.5), ink, left: r.minX + 23, y: r.minY + 3, max: r.width - 30)
         targets.append(Target(
-            id: id, rect: r, tip: s.tooltip + "\nפתוח כבר " + duration(s.age) + (s.page != nil ? "\nלחיצה פותחת בדפדפן, והאיקס סוגר" : "\nהאיקס סוגר"),
-            click: s.page.map(Click.page), stop: s.stop, stopRect: NSRect(x: r.maxX - 24, y: r.minY, width: 24, height: r.height), closed: Closed(p, only: s)))
+            id: id, rect: r, tip: s.tooltip + "\nOpen for " + duration(s.age) + (s.page != nil ? "\nClick to open in the browser. The x closes it" : "\nThe x closes it"),
+            click: s.page.map(Click.page), stop: s.stop, stopRect: NSRect(x: r.minX, y: r.minY, width: 24, height: r.height), closed: Closed(p, only: s)))
     }
 
     // MARK: Recently closed
 
     private func recentlyClosed(_ list: [Closed]) {
-        heading("נסגר לאחרונה")
+        heading("Recently closed")
         for c in list {
             let id = "closed:" + c.name, top = y, canStart = !c.containers.isEmpty
             var used: CGFloat = 0
-            let ago = "לפני " + duration(max(60, Date().timeIntervalSince(c.at)))
+            let ago = duration(max(60, Date().timeIntervalSince(c.at))) + " ago"
             if canStart, snapshot.dockerRunning || progress[id] == .starting {
                 switch progress[id] {
-                case .starting: used = text("נדלק…", Self.digits(12), .secondaryLabelColor, left: left, y: y + 1, max: 90)
-                case .failed: used = text("לא נדלק", Self.digits(12), Ink.hard, left: left, y: y + 1, max: 90)
-                default: used = pill("הפעלה", width: 58, color: hovered == id ? Ink.chipHover : Ink.chip, ink: .labelColor)
+                case .starting: used = text("Starting…", Self.digits(12), .secondaryLabelColor, right: right, y: y + 1, max: 90)
+                case .failed: used = text("Did not start", Self.digits(12), Ink.hard, right: right, y: y + 1, max: 90)
+                default: used = pill("Start", width: 58, color: hovered == id ? Ink.chipHover : Ink.chip, ink: .labelColor)
                 }
             } else if canStart {
-                used = text("Docker כבוי", Self.digits(12), .secondaryLabelColor, left: left, y: y + 1, max: 110)
+                used = text("Docker is off", Self.digits(12), .secondaryLabelColor, right: right, y: y + 1, max: 110)
             } else if c.folder != nil {
-                used = pill("לתיקייה", width: 58, color: hovered == id + "#folder" ? Ink.chipHover : Ink.chip, ink: .labelColor)
+                used = pill("Folder", width: 58, color: hovered == id + "#folder" ? Ink.chipHover : Ink.chip, ink: .labelColor)
             }
-            let w = text(c.name, .systemFont(ofSize: 13, weight: .medium), .labelColor, right: right, y: y, max: right - left - used - 12)
+            let w = text(c.name, .systemFont(ofSize: 13, weight: .medium), .labelColor, left: left, y: y, max: right - left - used - 12)
             let noteRoom = right - left - used - w - 18
-            if noteRoom > 40 { text(ago, Self.digits(11), Ink.note, right: right - w - 7, y: y + 2, max: noteRoom) }
+            if noteRoom > 40 { text(ago, Self.digits(11), Ink.note, left: left + w + 7, y: y + 2, max: noteRoom) }
             if drawing {
                 let folder = c.folder.map(Click.folder)
                 targets.append(Target(id: id + "#folder", rect: NSRect(x: 0, y: top - 3, width: bounds.width, height: 22),
-                                      tip: c.labels.joined(separator: ", ") + "\nנסגר " + ago + (folder == nil ? "" : "\nלחיצה פותחת את התיקייה") + (canStart ? "" : "\nשרת מפעילים שוב מתוך הפרויקט"), click: folder))
+                                      tip: c.labels.joined(separator: ", ") + "\nClosed " + ago + (folder == nil ? "" : "\nClick to open the folder") + (canStart ? "" : "\nA server is started again from its project"), click: folder))
                 if canStart, snapshot.dockerRunning {
-                    targets.append(Target(id: id, rect: NSRect(x: 0, y: top - 3, width: margin + 64, height: 22),
-                                          tip: c.containers.count == 1 ? "מפעיל שוב את הקונטיינר" : "מפעיל שוב \(c.containers.count) קונטיינרים", click: .start(c)))
+                    targets.append(Target(id: id, rect: NSRect(x: bounds.width - margin - 64, y: top - 3, width: margin + 64, height: 22),
+                                          tip: c.containers.count == 1 ? "Starts the container again" : "Starts \(c.containers.count) containers again", click: .start(c)))
                 }
             }
             y += 24
@@ -453,42 +452,42 @@ final class WidgetView: InkView, NSViewToolTipOwner {
     private func row(_ item: Item, id given: String? = nil, dot color: NSColor? = nil, note: String = "", bold: Bool = true,
                      titleColor: NSColor = .labelColor, valueColor: NSColor = .secondaryLabelColor, click: Click? = nil, detail: Detail.Kind? = nil) {
         let id = given ?? "item:" + item.title
-        var edge = right
-        if let color { if drawing { dot(at: right, y + 5, color) }; edge -= 14 }
+        var edge = left
+        if let color { if drawing { dot(at: left, y + 5, color) }; edge += 14 }
         let isModel = { if case .unloadModel = item.stop { return true } else { return false } }()
-        let used = control(id: id, value: item.detail, color: valueColor, offer: isModel ? "פריקה" : "סגירה", confirm: isModel ? "לפרוק?" : "לסגור?",
+        let used = control(id: id, value: item.detail, color: valueColor, offer: isModel ? "Unload" : "Close", confirm: isModel ? "Unload?" : "Close?",
                            buttonWidth: 62, canStop: item.stop != nil)
-        let space = edge - left - used - 10
+        let space = right - edge - used - 10
         let w = text(item.title, .systemFont(ofSize: bold ? 13 : 12, weight: bold ? .medium : .regular),
-                     bold ? hovered == id && click != nil ? .labelColor : titleColor : .secondaryLabelColor, right: edge, y: y, max: space)
-        if !note.isEmpty, space - w > 43 { text(note, Self.digits(11), Ink.note, right: edge - w - 7, y: y + 2, max: space - w - 7) }
+                     bold ? hovered == id && click != nil ? .labelColor : titleColor : .secondaryLabelColor, left: edge, y: y, max: space)
+        if !note.isEmpty, space - w > 43 { text(note, Self.digits(11), Ink.note, left: edge + w + 7, y: y + 2, max: space - w - 7) }
         if drawing {
             targets.append(Target(id: id, rect: NSRect(x: 0, y: y - 3, width: bounds.width, height: 22), tip: item.tooltip, click: click,
-                                  stop: item.stop, stopRect: NSRect(x: 0, y: y - 3, width: margin + 66, height: 22), detail: detail))
+                                  stop: item.stop, stopRect: NSRect(x: bounds.width - margin - 66, y: y - 3, width: margin + 66, height: 22), detail: detail))
         }
         y += 22
     }
 
-    /// The left end of a line: its value, or the close button while the pointer is on it. Returns the width it took.
+    /// The far end of a line: its value, or the close button while the pointer is on it. Returns the width it took.
     private func control(id: String, value: String, color: NSColor, offer: String, confirm: String, buttonWidth: CGFloat, canStop: Bool) -> CGFloat {
         let state = progress[id], isArmed = armed == id
-        if state == .closing { return text("נסגר…", Self.digits(12), .secondaryLabelColor, left: left, y: y + 1, max: 90) }
+        if state == .closing { return text("Closing…", Self.digits(12), .secondaryLabelColor, right: right, y: y + 1, max: 90) }
         if canStop, hovered == id {
-            let label = state == .refused ? (isArmed ? "בכוח?" : "לא נסגר") : isArmed ? confirm : offer
+            let label = state == .refused ? (isArmed ? "Force?" : "Still open") : isArmed ? confirm : offer
             return pill(label, width: buttonWidth, color: isArmed ? Ink.stop : Ink.chipHover, ink: isArmed ? .white : .labelColor)
         }
-        if state == .refused { return text("לא נסגר", Self.digits(12), Ink.hard, left: left, y: y + 1, max: 90) }
-        return text(value, Self.digits(12), color, left: left, y: y + 1, max: 200)
+        if state == .refused { return text("Still open", Self.digits(12), Ink.hard, right: right, y: y + 1, max: 90) }
+        return text(value, Self.digits(12), color, right: right, y: y + 1, max: 200)
     }
 
     private func pill(_ label: String, width: CGFloat, color: NSColor, ink: NSColor) -> CGFloat {
         guard drawing else { return width }
-        fill(NSRect(x: left, y: y - 1, width: width, height: 19), 9.5, color)
+        fill(NSRect(x: right - width, y: y - 1, width: width, height: 19), 9.5, color)
         let font = NSFont.systemFont(ofSize: 11.5, weight: .medium)
         drawing = false
         let w = text(label, font, ink, left: 0, y: 0, max: width)
         drawing = true
-        text(label, font, ink, left: left + (width - w) / 2, y: y + 1, max: width)
+        text(label, font, ink, left: right - (width + w) / 2, y: y + 1, max: width)
         return width
     }
 

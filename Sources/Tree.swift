@@ -3,7 +3,7 @@ import AppKit
 /// The side of the screen the strip is stuck to.
 enum Side: String, CaseIterable {
     case right, top, left
-    var title: String { switch self { case .right: return "ימין"; case .top: return "למעלה"; case .left: return "שמאל" } }
+    var title: String { switch self { case .right: return "Right"; case .top: return "Top"; case .left: return "Left" } }
 }
 
 /// The system's own glass, which fits itself to what is behind it, to light and dark, and to the accessibility settings.
@@ -47,12 +47,12 @@ final class TreeView: InkView {
     private(set) var content = Content.nothing
     private(set) var rows: [Row] = []
     private(set) var height: CGFloat = 0
-    var isMirrored = false            // on the left side of the screen the circles are on the left too
+    var isMirrored = true             // on the right side of the screen the circles are on the right too, and this is off
     var isEditing = false { didSet { if isEditing != oldValue { unfolded = [] } } }
     var most: CGFloat = 800
     var order: [String: [String]] = [:]     // what was arranged by hand, by the circle that holds them
     private var unfolded: Set<String> = []
-    private var isOnCloser = false { didSet { if isOnCloser != oldValue { needsDisplay = true; toolTip = isOnCloser ? "מוריד את השורה מהחלון עד ההודעה הבאה. ב-Claude לא משתנה כלום" : hovered.flatMap(tip) } } }
+    private var isOnCloser = false { didSet { if isOnCloser != oldValue { needsDisplay = true; toolTip = isOnCloser ? "Takes the line off this card until the next message. Nothing changes in Claude" : hovered.flatMap(tip) } } }
     private(set) var hovered: Int? { didSet { if hovered != oldValue { needsDisplay = true; toolTip = hovered.flatMap(tip) } } }
     private var top: CGFloat = 0
     /// In the card of everything that waits: a line that opens a new prompt.
@@ -101,13 +101,13 @@ final class TreeView: InkView {
         switch content {
         case .tree(let b): add(b.below, of: b.key, level: 1, up: nil)
         case .queue(let q):
-            for (title, all) in [("לענות", q.asks), ("לעשות", q.chores), ("לקרוא", q.news)] where !all.isEmpty {
+            for (title, all) in [("To answer", q.asks), ("To do", q.chores), ("To read", q.news)] where !all.isEmpty {
                 head(title, all.count)
                 for e in all { append(e.bead, of: "", level: 1, up: nil, home: e.home) }
             }
             foldable(Self.old(q.old.map(\.bead)), q.old.count, "old", up: nil) { for e in q.old { self.append(e.bead, of: "", level: 1, up: nil, home: e.home) } }
-            foldable("פתוחים, לא ידוע על שאלה", q.open.count, "open", up: nil) { for e in q.open { self.append(e.bead, of: "", level: 1, up: nil, home: e.home) } }
-            foldable("סגרת כאן, עדיין פתוח ב-Claude\u{200F}", q.shut.count, "shut", up: nil) { for e in q.shut { self.append(e.bead, of: "", level: 1, up: nil, home: e.home) } }
+            foldable("Open, no known question", q.open.count, "open", up: nil) { for e in q.open { self.append(e.bead, of: "", level: 1, up: nil, home: e.home) } }
+            foldable("Closed here, still open in Claude", q.shut.count, "shut", up: nil) { for e in q.shut { self.append(e.bead, of: "", level: 1, up: nil, home: e.home) } }
         case .rest(let all): for b in all { append(b, of: "", level: 1, up: nil) }
         case .nothing: break
         }
@@ -135,7 +135,7 @@ final class TreeView: InkView {
         let free = level == 1 && live.isEmpty ? (done.count <= 6 ? done.count : 5) : 0, isOpen = unfolded.contains(parent)
         if level == 1 {
             // By what is needed, and by hand only inside every group.
-            for (title, state) in [("לענות", Talk.State.question), ("לעשות", .chore), ("לקרוא", .unread), ("עובד", .working), ("פתוח, לא ידוע על שאלה", .left), ("מחכה למיזוג", .done)] {
+            for (title, state) in [("To answer", Talk.State.question), ("To do", .chore), ("To read", .unread), ("Working", .working), ("Open, no known question", .left), ("Waiting to be merged", .done)] {
                 let group = live.filter { $0.state == state && !$0.isOld }
                 guard !group.isEmpty else { continue }
                 head(title, group.count)
@@ -146,19 +146,19 @@ final class TreeView: InkView {
             live = []
         }
         for b in live + done.prefix(isOpen ? done.count : free) { append(b, of: parent, level: level, up: up) }
-        if done.count > free { rows.append(Row(bead: nil, parent: parent, level: level, up: up, fold: isOpen ? 0 : done.count - free, title: isOpen ? "הצגת פחות" : done.count - free == 1 ? "עוד אחד שהסתיים" : "עוד \(done.count - free) שהסתיימו", height: 36)) }
+        if done.count > free { rows.append(Row(bead: nil, parent: parent, level: level, up: up, fold: isOpen ? 0 : done.count - free, title: isOpen ? "Show less" : "\(done.count - free) more finished", height: 36)) }
     }
     private func head(_ title: String, _ count: Int) { rows.append(Row(bead: nil, parent: "", level: 1, up: nil, fold: 0, isHead: true, title: title, words: "\(count)", height: 30)) }
-    private static func old(_ all: [Bead]) -> String { all.contains { $0.talk.asked == .chore } ? "בקשות ישנות" : "שאלות ישנות" }
+    private static func old(_ all: [Bead]) -> String { all.contains { $0.talk.asked == .chore } ? "Old requests" : "Old questions" }
     private func foldable(_ title: String, _ count: Int, _ key: String, up: Int?, _ add: () -> Void) {
         guard count > 0 else { return }
         let isOpen = unfolded.contains(key)
         if isOpen { head(title, count); add() }
-        rows.append(Row(bead: nil, parent: key, level: 1, up: up, fold: isOpen ? 0 : count, title: isOpen ? "הצגת פחות" : "\(title): \(count)", height: 36))
+        rows.append(Row(bead: nil, parent: key, level: 1, up: up, fold: isOpen ? 0 : count, title: isOpen ? "Show less" : "\(title): \(count)", height: 36))
     }
     private func append(_ b: Bead, of parent: String, level: Int, up: Int?, home: Bead? = nil) {
         var r = Row(bead: b, parent: parent, level: level, up: up, home: home)
-        let t = b.talk, who = Self.name(b), ago = t.at > .distantPast ? ", לפני " + duration(max(60, Date().timeIntervalSince(t.at))) : ""
+        let t = b.talk, who = Self.name(b), ago = t.at > .distantPast ? ", " + duration(max(60, Date().timeIntervalSince(t.at))) + " ago" : ""
         // What it needs comes first, and then who needs it. While arranging it goes by its name.
         let leads = !isEditing && !t.text.isEmpty && !b.title.isEmpty && (t.needsYou || t.state == .unread || t.isOld || t.isShut && home != nil)
         r.isLoud = t.needsYou || t.state == .unread
@@ -172,7 +172,7 @@ final class TreeView: InkView {
         else if t.state == .left { r.words = t.label + (t.text.isEmpty || b.title.isEmpty ? "" : ": " + t.text) }
         else { r.words = t.label; r.lines = 1 }
         if t.state == .left { r.words += ago }
-        if !leads, home == nil, let q = t.requests.first { r.words = t.requests.count == 1 ? "מחכה למיזוג: \(q.repo) מספר \(q.number)" : "\(t.requests.count) בקשות מחכות למיזוג" }
+        if !leads, home == nil, let q = t.requests.first { r.words = t.requests.count == 1 ? "Waiting to be merged: \(q.repo) #\(q.number)" : "\(t.requests.count) pull requests wait to be merged" }
         if !isEditing, let p = pickFor?(t), !p.isEmpty { r.words += (r.words.isEmpty ? "" : " · ") + p.words; r.lines = 2 }
         r.height = max(level == 1 ? 48 : 38, name(r, .labelColor, y: 0) + 1 + paragraph(r.words, Self.small, .labelColor, y: 0, from: edge(level), lines: r.lines) + 14)
         rows.append(r)
@@ -189,12 +189,12 @@ final class TreeView: InkView {
     static func summary(_ b: Bead) -> String {
         let all = b.talk.all
         func n(_ s: Talk.State) -> Int { all.filter { $0.state == s }.count }
-        func many(_ n: Int, _ one: String, _ two: String, _ more: String) -> String? { n == 0 ? nil : n == 1 ? one : n == 2 ? two : more.replacingOccurrences(of: "#", with: "\(n)") }
-        let words = [many(n(.question), "שאלה אחת מחכה לך", "שתי שאלות מחכות לך", "יש # שאלות שמחכות לך"),
-                     many(n(.chore), "משימה אחת מחכה לך", "שתי משימות מחכות לך", "יש # משימות שמחכות לך"),
-                     many(n(.unread), "הודעה אחת לא נקראה", "שתי הודעות לא נקראו", "יש # הודעות שלא נקראו"),
-                     many(b.requests.count, "בקשת מיזוג אחת", "שתי בקשות מיזוג", "יש # בקשות מיזוג")].compactMap { $0 }
-        return !words.isEmpty ? words.prefix(2).joined(separator: ", ") : n(.working) > 0 ? "עובד, לא צריך אותך" : n(.left) > 0 ? "נשאר פתוח, לא ידוע על שאלה" : "הכול שקט"
+        func many(_ n: Int, _ one: String, _ more: String) -> String? { n == 0 ? nil : n == 1 ? "1 " + one : "\(n) " + more }
+        let words = [many(n(.question), "question for you", "questions for you"),
+                     many(n(.chore), "task for you", "tasks for you"),
+                     many(n(.unread), "unread message", "unread messages"),
+                     many(b.requests.count, "pull request", "pull requests")].compactMap { $0 }
+        return !words.isEmpty ? words.prefix(2).joined(separator: ", ") : n(.working) > 0 ? "Working, does not need you" : n(.left) > 0 ? "Open, no known question" : "All quiet"
     }
 
     // MARK: Drawing
@@ -203,7 +203,7 @@ final class TreeView: InkView {
     private func paragraph(_ s: String, _ font: NSFont, _ color: NSColor, y: CGFloat, from edge: CGFloat, to end: CGFloat = 70, lines: Int) -> CGFloat {
         guard !s.isEmpty else { return 0 }
         let style = NSMutableParagraphStyle()
-        style.baseWritingDirection = .rightToLeft; style.alignment = isMirrored ? .left : .right; style.lineBreakMode = .byWordWrapping
+        style.baseWritingDirection = .natural; style.alignment = isMirrored ? .left : .right; style.lineBreakMode = .byWordWrapping
         let t = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
         let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine], width = Self.width - edge - end
         let height = min(ceil(NSLayoutManager().defaultLineHeight(for: font)) * CGFloat(lines) + 1, ceil(t.boundingRect(with: NSSize(width: width, height: 1000), options: options).height))
@@ -219,38 +219,38 @@ final class TreeView: InkView {
         let from: CGFloat = 28, wide = Self.width - 28 - 18
         var y: CGFloat = 14
         switch content {
-        case .nothing: line("אף סשן לא שואל אותך ולא עובד", Self.title, .labelColor, y: y, from: from, max: wide); return y + 28
+        case .nothing: line("No session asks you anything or works", Self.title, .labelColor, y: y, from: from, max: wide); return y + 28
         case .queue(let q):
-            line(q.blind.isEmpty ? "מה מחכה לי" : "לא מצליח לקרוא את Claude", .systemFont(ofSize: 16, weight: .semibold), .labelColor, y: y, from: from, max: wide); y += 21
+            line(q.blind.isEmpty ? "Waiting for me" : "Cannot read Claude's files", .systemFont(ofSize: 16, weight: .semibold), .labelColor, y: y, from: from, max: wide); y += 21
             if !q.blind.isEmpty {
-                let what = "לא נקרא: " + q.blind.map(\.title).joined(separator: ", ") + ". ייתכן שעדכון של Claude שינה את הקבצים שלו" + (q.version.isEmpty ? "" : " (עכשיו גרסה \(q.version))")
-                y += paragraph(what + ". עד שדופק יותאם, הרשימה כאן חלקית.", .systemFont(ofSize: 12.5), .labelColor, y: y, from: from, to: 18, lines: 6) + 6
+                let what = "Not read: " + q.blind.map(\.title).joined(separator: ", ") + ". An update of Claude may have changed its files" + (q.version.isEmpty ? "" : " (now version \(q.version))")
+                y += paragraph(what + ". Until Dofek is adapted, this list is partial.", .systemFont(ofSize: 12.5), .labelColor, y: y, from: from, to: 18, lines: 6) + 6
             }
-            let parts = [("לענות", q.asks.count), ("לעשות", q.chores.count), ("לקרוא", q.news.count)].filter { $0.1 > 0 }.map { "\($0): \($1)" }
-            line(parts.isEmpty ? (q.blind.isEmpty ? "שום דבר לא מחכה לך" : "לא ידוע אם משהו מחכה לך") : parts.joined(separator: ", "), .systemFont(ofSize: 12.5), Ink.soft, y: y, from: from, max: wide)
+            let parts = [("To answer", q.asks.count), ("to do", q.chores.count), ("to read", q.news.count)].filter { $0.1 > 0 }.map { "\($0): \($1)" }
+            line(parts.isEmpty ? (q.blind.isEmpty ? "Nothing waits for you" : "Not known if anything waits for you") : parts.joined(separator: ", "), .systemFont(ofSize: 12.5), Ink.soft, y: y, from: from, max: wide)
             y += 26
             composer = NSRect(x: 14, y: y, width: Self.width - 28, height: 34)
             if drawing {
                 fill(composer, 12, isOnComposer ? Ink.chipHover : Ink.chip)
                 icon("square.and.pencil", 13, Ink.soft, centerX: x(from + 8), centerY: composer.midY - 1)
-                line("פרומפט חדש…", Self.title, isOnComposer ? .labelColor : Ink.soft, y: composer.midY - 9, from: from + 25, max: wide - 40)
+                line("New prompt…", Self.title, isOnComposer ? .labelColor : Ink.soft, y: composer.midY - 9, from: from + 25, max: wide - 40)
             }
             return y + 42
-        case .rest(let all): line("עוד \(all.count) שלא נכנסו לחלון", .systemFont(ofSize: 15, weight: .semibold), .labelColor, y: y, from: from, max: wide); return y + 30
+        case .rest(let all): line("\(all.count) more that did not fit", .systemFont(ofSize: 15, weight: .semibold), .labelColor, y: y, from: from, max: wide); return y + 30
         case .tree(let b):
             let t = b.talk
             if b.below.isEmpty {
                 let leads = t.needsYou && !t.text.isEmpty && !b.title.isEmpty
                 y += paragraph(leads ? t.text : Self.name(b), .systemFont(ofSize: 15, weight: .semibold), .labelColor, y: y, from: from, to: 18, lines: leads ? 5 : 2) + 3
                 if leads { y += paragraph(b.title, Self.small, .labelColor, y: y, from: from, to: 18, lines: 2) + 2 }
-                let kind = t.kind == .chat ? "שיחה בצ'אט" : t.kind == .project ? "פרויקט ב-Claude" : "סשן Claude Code"
-                line([kind, b.project == b.title ? "" : b.project, t.at > .distantPast && t.state != .working ? "לפני " + duration(max(60, Date().timeIntervalSince(t.at))) : ""].filter { !$0.isEmpty }.joined(separator: ", "), Self.small, Ink.soft, y: y, from: from, max: wide)
+                let kind = t.kind == .chat ? "Chat" : t.kind == .project ? "Claude project" : "Claude Code session"
+                line([kind, b.project == b.title ? "" : b.project, t.at > .distantPast && t.state != .working ? duration(max(60, Date().timeIntervalSince(t.at))) + " ago" : ""].filter { !$0.isEmpty }.joined(separator: ", "), Self.small, Ink.soft, y: y, from: from, max: wide)
                 y += 23
                 if drawing, let c = Self.mark(t.state) { c.setFill(); NSBezierPath(ovalIn: NSRect(x: x(from + 8), y: y + 5, width: 8, height: 8).offsetBy(dx: isMirrored ? -8 : 0, dy: 0)).fill() }
                 line(t.label, Self.loud, .labelColor, y: y, from: from + (Self.mark(t.state) == nil ? 0 : 14), max: wide - 14)
                 y += 20
                 if !b.title.isEmpty, !leads { y += paragraph(t.text, .systemFont(ofSize: 12.5), Ink.soft, y: y, from: from, to: 18, lines: 6) }
-                for q in t.requests.prefix(3) { line("מחכה למיזוג: \(q.repo) מספר \(q.number)", Self.small, Ink.soft, y: y + 3, from: from, max: wide); y += 19 }
+                for q in t.requests.prefix(3) { line("Waiting to be merged: \(q.repo) #\(q.number)", Self.small, Ink.soft, y: y + 3, from: from, max: wide); y += 19 }
                 return choosers(b, y + (t.requests.isEmpty ? 2 : 8)) + 8
             }
             line(Self.name(b), .systemFont(ofSize: 16, weight: .semibold), .labelColor, y: y, from: from, max: wide); y += 21
@@ -305,7 +305,7 @@ final class TreeView: InkView {
         guard let b = r.bead else {
             clear(d.insetBy(dx: 2, dy: 2), isHot: isHot)
             icon(r.isCut ? "arrow.up.forward" : r.fold == 0 ? "chevron.up" : "chevron.down", 10.5, .labelColor, centerX: d.midX, centerY: d.midY, weight: .semibold)
-            let words = !r.isCut ? r.title : root == nil ? "עוד \(r.fold) שלא נכנסו לכרטיס" : "עוד \(r.fold), לפתיחה ב-Claude"
+            let words = !r.isCut ? r.title : root == nil ? "\(r.fold) more that did not fit" : "\(r.fold) more, open in Claude"
             line(words, Self.title, .labelColor, y: r.mid - 9, from: from, max: Self.width - from - 20)
             return
         }
@@ -323,8 +323,8 @@ final class TreeView: InkView {
         if !isEditing, t.state == .left {
             let k = closer(r)
             fill(k, k.height / 2, isHot && isOnCloser ? Ink.chipHover : Ink.chip)
-            drawing = false; let w = text("סגירה", Self.under, .labelColor, left: 0, y: 0, max: 60); drawing = true
-            text("סגירה", Self.under, .labelColor, left: k.midX - w / 2, y: k.midY - 8, max: 60)
+            drawing = false; let w = text("Close", Self.under, .labelColor, left: 0, y: 0, max: 60); drawing = true
+            text("Close", Self.under, .labelColor, left: k.midX - w / 2, y: k.midY - 8, max: 60)
         }
         let when = isEditing || t.state == .working || t.state == .left || t.at <= .distantPast ? "" : duration(max(60, Date().timeIntervalSince(t.at)))
         var far: CGFloat = 16
@@ -513,14 +513,14 @@ final class TreePanel {
     static func place(_ view: TreeView, from root: NSRect, strip: NSRect, side: Side, in area: NSRect) -> (card: NSRect, window: NSRect, wires: [CGPath]) {
         // Under a lying strip there is less room.
         let room = side == .top ? strip.minY - gap - area.minY - 4 : area.height - 8
-        view.isMirrored = side == .left; view.most = min(room, area.height - 2 * gap); view.layOut()
+        view.isMirrored = side != .right; view.most = min(room, area.height - 2 * gap); view.layOut()
         // Level with the first line, or with the name when there are no lines.
         let s = NSSize(width: TreeView.width, height: min(view.height, room)), above: CGFloat = view.rows.first { !$0.isHead }.map { $0.mid } ?? 24
         var card = NSRect(origin: .zero, size: s)
         switch side {
         case .right: card.origin = NSPoint(x: strip.minX - gap - s.width, y: root.midY + above - s.height)
         case .left: card.origin = NSPoint(x: strip.maxX + gap, y: root.midY + above - s.height)
-        case .top: card.origin = NSPoint(x: root.midX + (view.rows.isEmpty ? s.width / 2 : 12) - s.width, y: strip.minY - gap - s.height)
+        case .top: card.origin = NSPoint(x: root.midX - (view.rows.isEmpty ? s.width / 2 : 12), y: strip.minY - gap - s.height)
         }
         card.origin.x = max(area.minX + 4, min(card.minX, area.maxX - 4 - s.width)).rounded()
         card.origin.y = max(area.minY + 4, min(card.minY, area.maxY - 4 - s.height)).rounded()

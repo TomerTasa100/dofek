@@ -4,7 +4,7 @@ import AppKit
 final class StripView: InkView {
     static let thickness: CGFloat = 60, edge: CGFloat = 11
     static let step: CGFloat = 50, seam: CGFloat = 13
-    static let sizes: [(name: String, scale: CGFloat)] = [("קטן", 0.8), ("רגיל", 1), ("גדול", 1.25), ("גדול מאוד", 1.5)]
+    static let sizes: [(name: String, scale: CGFloat)] = [("Small", 0.8), ("Regular", 1), ("Large", 1.25), ("Extra large", 1.5)]
     enum Tool: Int, CaseIterable { case add, done }
     /// The free edges, which are pulled to make it larger or smaller: the one that faces the screen, and the two ends.
     enum Grip { case inner, first, last }
@@ -48,9 +48,9 @@ final class StripView: InkView {
 
     private func slot(_ along: CGFloat) -> NSRect {
         let across = (Self.thickness - Self.circle) / 2
-        return NSRect(x: isLying ? bounds.width - along - Self.circle : across, y: isLying ? across : along, width: Self.circle, height: Self.circle)
+        return NSRect(x: isLying ? along : across, y: isLying ? across : along, width: Self.circle, height: Self.circle)
     }
-    /// Standing, the first is on top. Lying, it is on the right, as Hebrew reads.
+    /// Standing, the first is on top. Lying, it is on the left.
     func rect(_ i: Int) -> NSRect { slot(Self.edge + CGFloat(i - first) * Self.step + (split.map { i >= $0 } == true ? Self.seam : 0)) }
     private func rect(_ t: Tool) -> NSRect { slot(Self.edge + CGFloat(places - first + t.rawValue) * Self.step + (split == nil ? 0 : Self.seam) + Self.seam) }
     private func holds(_ r: NSRect, _ p: NSPoint) -> Bool {
@@ -61,7 +61,7 @@ final class StripView: InkView {
         let near = min(8, 6 / scale)
         guard bounds.contains(p) else { return nil }
         if side == .right && p.x < near || side == .left && p.x > bounds.width - near || side == .top && p.y > bounds.height - near { return .inner }
-        let along = isLying ? bounds.width - p.x : p.y, all = isLying ? bounds.width : bounds.height
+        let along = isLying ? p.x : p.y, all = isLying ? bounds.width : bounds.height
         return along < near ? .first : along > all - near ? .last : nil
     }
     private func place(at p: NSPoint) -> Int? { grip(at: p) != nil ? nil : (first..<places).first { holds(rect($0), p) } }
@@ -107,8 +107,8 @@ final class StripView: InkView {
         case (.inner, .right): p.x = off
         case (.inner, .left): p.x = bounds.width - off - s.width
         case (.inner, .top): p.y = bounds.height - off - s.height
-        case (.first, .top): p.x = bounds.width - off - s.width
-        case (.last, .top): p.x = off
+        case (.first, .top): p.x = off
+        case (.last, .top): p.x = bounds.width - off - s.width
         case (.first, _): p.y = off
         case (.last, _): p.y = bounds.height - off - s.height
         }
@@ -116,7 +116,7 @@ final class StripView: InkView {
     }
     private func line(before r: NSRect) {
         let off = (Self.step - Self.circle + Self.seam) / 2
-        fill(isLying ? NSRect(x: r.maxX + off - 0.5, y: r.midY - 13, width: 1, height: 26) : NSRect(x: r.midX - 13, y: r.minY - off - 0.5, width: 26, height: 1), 0.5, Ink.seam)
+        fill(isLying ? NSRect(x: r.minX - off - 0.5, y: r.midY - 13, width: 1, height: 26) : NSRect(x: r.midX - 13, y: r.minY - off - 0.5, width: 26, height: 1), 0.5, Ink.seam)
     }
     var side = Side.right
     private func stub(_ r: NSRect, off: CGFloat) -> NSRect {
@@ -150,7 +150,7 @@ final class StripView: InkView {
     override func mouseExited(with event: NSEvent) { if !isBusy { reachFor(nil); point(at: nil) } }
 
     /// The handle shows only when the pointer rests on an edge, and not on its way to the card.
-    private var near: Grip? { didSet { if near != oldValue { needsDisplay = true; toolTip = near == nil ? nil : "גרירה לשינוי הגודל, לחיצה כפולה לגודל הרגיל" } } }
+    private var near: Grip? { didSet { if near != oldValue { needsDisplay = true; toolTip = near == nil ? nil : "Drag to change the size, double-click for the regular size" } } }
     private var reaching: (grip: Grip, work: DispatchWorkItem)?
     private func reachFor(_ g: Grip?) {
         guard g != reaching?.grip else { return }
@@ -168,8 +168,8 @@ final class StripView: InkView {
         case (.inner, .left): return Self.allowed(h.scale + dx / Self.thickness)
         case (.inner, .top): return Self.allowed(h.scale - dy / Self.thickness)
         // It grows from its middle, so an end moves by half.
-        case (.first, .top): return Self.allowed(h.scale * (1 + dx / h.half))
-        case (.last, .top): return Self.allowed(h.scale * (1 - dx / h.half))
+        case (.first, .top): return Self.allowed(h.scale * (1 - dx / h.half))
+        case (.last, .top): return Self.allowed(h.scale * (1 + dx / h.half))
         case (.first, _): return Self.allowed(h.scale * (1 + dy / h.half))
         case (.last, _): return Self.allowed(h.scale * (1 - dy / h.half))
         }
@@ -184,7 +184,7 @@ final class StripView: InkView {
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         if let g = grip(at: p) { held = (g, pointer(), scale, max(40, (isLying ? frame.width : frame.height) / 2), false); point(at: nil); return }
-        grabbed = (pointer(), isLying ? (bounds.width - p.x) / bounds.width : p.y / bounds.height, place(at: p))
+        grabbed = (pointer(), isLying ? p.x / bounds.width : p.y / bounds.height, place(at: p))
     }
     override func mouseDragged(with event: NSEvent) {
         if let h = held {
@@ -256,7 +256,7 @@ final class Strip: NSObject {
     private var timer: Timer?
     private let store = UserDefaults.standard
     private let margin: CGFloat = 4         // from the edge of the screen
-    private var side = Side.right
+    private var side = Side.left
     private var spot: NSPoint?              // the middle of the strip where it was last dropped
 
     private var handled: [String: String] { get { store.dictionary(forKey: "talksDone") as? [String: String] ?? [:] } set { store.set(newValue, forKey: "talksDone") } }
@@ -268,10 +268,10 @@ final class Strip: NSObject {
         window = Self.floating(view.frame, level: .floating)
         super.init()
         if store.object(forKey: "stripMiddle") != nil { spot = NSPoint(x: store.double(forKey: "stripX"), y: store.double(forKey: "stripMiddle")) }
-        side = store.string(forKey: "stripSide").flatMap(Side.init) ?? (spot.map { p in (screen(at: p)?.frame.midX ?? 0) > p.x } == true ? .left : .right)
+        side = store.string(forKey: "stripSide").flatMap(Side.init) ?? (spot.map { p in (screen(at: p)?.frame.midX ?? .infinity) < p.x } == true ? .right : .left)
 
         window.hasShadow = true
-        window.title = "סשנים"
+        window.title = "Sessions"
         window.contentView = Glass.wrap(view, radius: StripView.thickness / 2)
         if let s = store.object(forKey: "stripScale") as? Double { view.scale = StripView.allowed(s) }
 
@@ -355,9 +355,9 @@ final class Strip: NSObject {
     private func label() {
         let all = view.beads.flatMap(\.talk.all), asking = all.filter(\.needsYou).count, unread = all.filter { $0.state == .unread }.count
         let isBlind = !reading.blind.isEmpty, title = (asking > 0 ? " \(asking)" : "") + (isBlind ? " !" : "")
-        let tip = [isBlind ? "לא מצליח לקרוא את Claude, הפירוט בעיגול האפור" : "", isBlind && asking == 0 ? "" : asking == 0 ? "אף סשן לא צריך אותך" : asking == 1 ? "סשן אחד צריך אותך" : "\(asking) סשנים צריכים אותך", unread == 0 ? "" : unread == 1 ? "הודעה אחת שלא נקראה" : "\(unread) הודעות שלא נקראו"].filter { !$0.isEmpty }.joined(separator: ", ")
+        let tip = [isBlind ? "Cannot read Claude's files, see the gray circle" : "", isBlind && asking == 0 ? "" : asking == 0 ? "No session needs you" : asking == 1 ? "1 session needs you" : "\(asking) sessions need you", unread == 0 ? "" : unread == 1 ? "1 unread message" : "\(unread) unread messages"].filter { !$0.isEmpty }.joined(separator: ", ")
         guard let button = item.button, button.toolTip != tip || button.title != title else { return }
-        let image = NSImage(systemSymbolName: asking > 0 ? "ellipsis.bubble.fill" : "ellipsis.bubble", accessibilityDescription: "סשנים")
+        let image = NSImage(systemSymbolName: asking > 0 ? "ellipsis.bubble.fill" : "ellipsis.bubble", accessibilityDescription: "Sessions")
         image?.isTemplate = true
         button.image = image; button.title = title; button.toolTip = tip
     }
@@ -409,7 +409,7 @@ final class Strip: NSObject {
         side = far.min { $0.1 < $1.1 }!.0
         turn()
         let size = view.needed
-        let origin = view.isLying ? NSPoint(x: p.x + share * size.width - size.width, y: p.y - size.height / 2) : NSPoint(x: p.x - size.width / 2, y: p.y + share * size.height - size.height)
+        let origin = view.isLying ? NSPoint(x: p.x - share * size.width, y: p.y - size.height / 2) : NSPoint(x: p.x - size.width / 2, y: p.y + share * size.height - size.height)
         set(window, NSRect(origin: origin, size: size))
     }
     private func dropped() { spot = NSPoint(x: window.frame.midX, y: window.frame.midY); savePlace(); settle() }
@@ -541,48 +541,45 @@ final class Strip: NSObject {
 
     private func menu(for b: Bead?) -> NSMenu {
         let menu = NSMenu()
-        menu.userInterfaceLayoutDirection = .rightToLeft
         if let b {
-            menu.addItem(ActionItem("פתיחה ב-Claude") { [weak self] in self?.open(b.talk) })
+            menu.addItem(ActionItem("Open in Claude") { [weak self] in self?.open(b.talk) })
             addPicks(menu, b.talk)
-            for r in b.requests.prefix(6) { menu.addItem(ActionItem("פתיחת בקשת המיזוג \(r.repo) מספר \(r.number)") { if let u = URL(string: r.url) { NSWorkspace.shared.open(u) } }) }
+            for r in b.requests.prefix(6) { menu.addItem(ActionItem("Open pull request \(r.repo) #\(r.number)") { if let u = URL(string: r.url) { NSWorkspace.shared.open(u) } }) }
             let settled = b.talk.all.filter { $0.state != .working && !$0.isShut && !($0.isProject && $0.state == .done) }
-            if !settled.isEmpty { menu.addItem(ActionItem("טופל, להסיר מהרשימה") { [weak self] in self?.finish(settled) }) }
+            if !settled.isEmpty { menu.addItem(ActionItem("Handled, take off the list") { [weak self] in self?.finish(settled) }) }
             // What is older than that would not be shown as waiting anyway.
             let shut = b.talk.all.filter { $0.isShut && Date().timeIntervalSince($0.at) < TalkBook.patience }
-            if !shut.isEmpty { menu.addItem(ActionItem("סגרת כאן, להחזיר לרשימה") { [weak self] in self?.bringBack(shut) }) }
-            menu.addItem(ActionItem("שם, סמל וצבע…") { [weak self] in self?.change(b) })
-            menu.addItem(ActionItem("הסתרת העיגול") { [weak self] in self?.putAway(b) })
+            if !shut.isEmpty { menu.addItem(ActionItem("Closed here, put back on the list") { [weak self] in self?.bringBack(shut) }) }
+            menu.addItem(ActionItem("Name, Symbol and Color…") { [weak self] in self?.change(b) })
+            menu.addItem(ActionItem("Hide This Circle") { [weak self] in self?.putAway(b) })
             menu.addItem(.separator())
         }
-        menu.addItem(ActionItem("פרומפט חדש…") { [weak self] in self?.compose() })
-        menu.addItem(ActionItem("הוספת סשן או שיחה…") { [weak self] in self?.addByHand() })
-        menu.addItem(ActionItem(isEditing ? "סיום עריכה" : "מצב עריכה") { [weak self] in self.map { $0.edit(!$0.isEditing) } })
-        if !desk.order.isEmpty || !desk.rows.isEmpty { menu.addItem(ActionItem("חזרה לסידור אוטומטי") { [weak self] in self?.desk.straighten(); self?.dress() }) }
-        let i = NSMenuItem(title: "הצמדה לצד", action: nil, keyEquivalent: ""), sides = NSMenu()
-        sides.userInterfaceLayoutDirection = .rightToLeft
+        menu.addItem(ActionItem("New Prompt…") { [weak self] in self?.compose() })
+        menu.addItem(ActionItem("Add a Session or Chat…") { [weak self] in self?.addByHand() })
+        menu.addItem(ActionItem(isEditing ? "Done Editing" : "Edit") { [weak self] in self.map { $0.edit(!$0.isEditing) } })
+        if !desk.order.isEmpty || !desk.rows.isEmpty { menu.addItem(ActionItem("Back to Automatic Order") { [weak self] in self?.desk.straighten(); self?.dress() }) }
+        let i = NSMenuItem(title: "Stick to Side", action: nil, keyEquivalent: ""), sides = NSMenu()
         for s in Side.allCases {
             let i = ActionItem(s.title) { [weak self] in self?.stick(to: s) }
             i.state = s == side ? .on : .off
             sides.addItem(i)
         }
         i.submenu = sides; menu.addItem(i)
-        let g = NSMenuItem(title: "גודל", action: nil, keyEquivalent: ""), sizes = NSMenu()
-        sizes.userInterfaceLayoutDirection = .rightToLeft
+        let g = NSMenuItem(title: "Size", action: nil, keyEquivalent: ""), sizes = NSMenu()
         for (name, scale) in StripView.sizes {
             let i = ActionItem(name) { [weak self] in self?.resize(scale, isDone: true) }
             i.state = abs(scale - view.scale) < 0.01 ? .on : .off
             sizes.addItem(i)
         }
         g.submenu = sizes; menu.addItem(g)
-        menu.addItem(ActionItem("הסתרת החלון") { [weak self] in self?.hide() })
+        menu.addItem(ActionItem("Hide the Strip") { [weak self] in self?.hide() })
         return menu
     }
     /// Two more lines in the menu of a circle or a line. What runs in the cloud can only be shown, and is changed in Claude.
     private func addPicks(_ menu: NSMenu, _ t: Talk) {
         guard Picks.isOn else { return }
         guard Picks.fits(t) else {
-            if t.kind == .thread, !t.uses.isEmpty { menu.addItem(ActionItem("רץ בענן: \(t.uses.words). לשינוי ב-Claude\u{200F}") { [weak self] in self?.open(t) }) }
+            if t.kind == .thread, !t.uses.isEmpty { menu.addItem(ActionItem("Runs in the cloud: \(t.uses.words). Change it in Claude") { [weak self] in self?.open(t) }) }
             return
         }
         for h in Pick.Half.allCases {
@@ -737,7 +734,7 @@ final class Strip: NSObject {
                 pointed = view.name(0); unfold(); look("card of a large strip"); pointed = nil; unfold()
                 pull(inner(), by: .zero, clicks: 2)
                 expect("a double click brings the regular size back", view.scale == 1 && window.frame == was)
-                pull(s == .top ? NSPoint(x: was.width - 2, y: was.height / 2) : NSPoint(x: was.width / 2, y: was.height - 2), by: s == .top ? NSPoint(x: -was.width * 0.1, y: 0) : NSPoint(x: 0, y: -was.height * 0.1))
+                pull(s == .top ? NSPoint(x: 2, y: was.height / 2) : NSPoint(x: was.width / 2, y: was.height - 2), by: s == .top ? NSPoint(x: was.width * 0.1, y: 0) : NSPoint(x: 0, y: -was.height * 0.1))
                 expect("an end pulled in makes it smaller", abs(view.scale - 0.8) < 0.02 && !window.frame.equalTo(was))
                 resize(1, isDone: true)
             }
@@ -768,8 +765,8 @@ final class Strip: NSObject {
                 desk.add(gone.key, title: gone.title); dress()
                 expect("and it can come back", card.rows.contains { $0.bead?.key == gone.key })
             }
-            desk.rename(b.key, "שם חדש"); desk.set(b.key, symbol: "star"); desk.set(b.key, tint: "pink"); dress()
-            expect("a new name, symbol and color", view.beads[i].title == "שם חדש" && view.beads[i].symbol == "star" && view.beads[i].tint == "pink")
+            desk.rename(b.key, "A new name"); desk.set(b.key, symbol: "star"); desk.set(b.key, tint: "pink"); dress()
+            expect("a new name, symbol and color", view.beads[i].title == "A new name" && view.beads[i].symbol == "star" && view.beads[i].tint == "pink")
             desk.reset(b.key); dress(); expect("and back", view.beads[i] == b)
             let r = InkView.minus(view.rect(i))
             press(view, view.convert(NSPoint(x: r.midX, y: r.midY), to: nil))

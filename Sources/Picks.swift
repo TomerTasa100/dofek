@@ -7,11 +7,11 @@ struct Pick: Equatable {
 
     /// The names are families, so that a new version of a model needs no change here.
     static let models = [("fable", "Fable"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
-    static let efforts = [("low", "נמוך"), ("medium", "בינוני"), ("high", "גבוה"), ("xhigh", "גבוה מאוד"), ("max", "מרבי")]
+    static let efforts = [("low", "Low"), ("medium", "Medium"), ("high", "High"), ("xhigh", "Extra high"), ("max", "Max")]
 
     enum Half: CaseIterable {
         case model, effort
-        var title: String { self == .model ? "מודל" : "מאמץ" }
+        var title: String { self == .model ? "Model" : "Effort" }
         var all: [(String, String)] { self == .model ? Pick.models : Pick.efforts }
     }
     subscript(_ h: Half) -> String {
@@ -26,14 +26,14 @@ struct Pick: Equatable {
 
     /// `claude-opus-5-6[1m]` is Opus 5.6, and `opus` is Opus.
     static func name(_ h: Half, _ value: String) -> String {
-        if value.isEmpty || value == auto { return "אוטומטי" }
+        if value.isEmpty || value == auto { return "Automatic" }
         if let known = h.all.first(where: { $0.0 == value }) { return known.1 }
         let parts = value.prefix { $0 != "[" }.split(separator: "-").map(String.init).filter { $0 != "claude" }
         let words = parts.filter { Int($0) == nil }.map(\.capitalized), numbers = parts.filter { Int($0) != nil && $0.count < 3 }
         return ([words.joined(separator: " "), numbers.joined(separator: ".")]).filter { !$0.isEmpty }.joined(separator: " ")
     }
     var words: String {
-        [model.isEmpty ? "" : model == Self.auto ? "מודל אוטומטי" : Self.name(.model, model), effort.isEmpty ? "" : "מאמץ " + Self.name(.effort, effort)].filter { !$0.isEmpty }.joined(separator: ", ")
+        [model.isEmpty ? "" : model == Self.auto ? "automatic model" : Self.name(.model, model), effort.isEmpty ? "" : Self.name(.effort, effort).lowercased() + " effort"].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 
@@ -110,19 +110,18 @@ final class Picks {
         let mine = own(t)[half], up = above(t)[half], isAuto = mine.isEmpty || mine == Pick.auto
         var list: [Choice] = []
         if !up.isEmpty, up != Pick.auto {
-            list = [Choice(title: "כמו בפרויקט: " + Pick.name(half, up), value: "", isOn: mine.isEmpty), Choice(title: "אוטומטי", value: Pick.auto, isOn: mine == Pick.auto)]
+            list = [Choice(title: "Same as the project: " + Pick.name(half, up), value: "", isOn: mine.isEmpty), Choice(title: "Automatic", value: Pick.auto, isOn: mine == Pick.auto)]
         } else {
             let now = isAuto && !t.isProject ? (used(t) ?? t.uses)[half] : ""
-            list = [Choice(title: "אוטומטי" + (now.isEmpty ? "" : ", עכשיו " + Pick.name(half, now)), value: "", isOn: isAuto)]
+            list = [Choice(title: "Automatic" + (now.isEmpty ? "" : ", now " + Pick.name(half, now)), value: "", isOn: isAuto)]
         }
-        return list + half.all.map { Choice(title: half == .model ? $0.1 : "\($0.1) (\($0.0))", value: $0.0, isOn: mine == $0.0) }
+        return list + half.all.map { Choice(title: $0.1, value: $0.0, isOn: mine == $0.0) }
     }
     /// What has to be known before picking.
     func note(_ t: Talk) -> String? {
-        t.isProject ? "לחוטים שרצים במק, גם לחדשים. בענן קובעים ב-Claude\u{200F}" : used(t) == nil ? "יחול אחרי שהסשן ייטען מחדש" : nil
+        t.isProject ? "For threads that run on this Mac, new ones too. In the cloud, choose in Claude" : used(t) == nil ? "Takes effect after the session is loaded again" : nil
     }
     func fill(_ menu: NSMenu, _ t: Talk, _ halves: [Pick.Half], done: @escaping () -> Void) {
-        menu.userInterfaceLayoutDirection = .rightToLeft
         for h in halves {
             if halves.count > 1 { menu.addItem(.sectionHeader(title: h.title)) }
             for c in choices(t, h) {

@@ -31,11 +31,11 @@ struct Talk {
     /// Asks for what it asked. What was seen and not answered in a day is still open, but it no longer calls.
     mutating func ask(_ a: State, isLeft: Bool) {
         asked = a; state = isLeft ? .left : a
-        label = a == .question ? (isLeft ? "שאלה שעזבת" : "שאלה אליך") : isLeft ? "משימה שעזבת" : "משימה בשבילך"
+        label = a == .question ? (isLeft ? "A question you left" : "A question for you") : isLeft ? "A task you left" : "A task for you"
     }
     /// There is a message that was not read. What it asks says more than that it is there.
-    mutating func markUnread() { if let asked { ask(asked, isLeft: false) } else { state = .unread; label = "הודעה שלא קראת" } }
-    mutating func shut(_ ask: String) { isShut = true; label = "סגרת כאן, עדיין פתוח ב-Claude"; text = ask }
+    mutating func markUnread() { if let asked { ask(asked, isLeft: false) } else { state = .unread; label = "Unread message" } }
+    mutating func shut(_ ask: String) { isShut = true; label = "Closed here, still open in Claude"; text = ask }
     var strongest: State { all.map(\.state).min { $0.rawValue < $1.rawValue }! }
 }
 
@@ -63,10 +63,10 @@ enum Blind: Int, CaseIterable {
     case sessions, asks, live, pages
     var title: String {
         switch self {
-        case .sessions: return "הסשנים של Claude Code"
-        case .asks: return "מה כל סשן צריך ממך"
-        case .live: return "מי עובד עכשיו"
-        case .pages: return "פרויקטים, שרשורים ושיחות"
+        case .sessions: return "Claude Code sessions"
+        case .asks: return "what each session needs from you"
+        case .live: return "what is working now"
+        case .pages: return "projects, threads and chats"
         }
     }
 }
@@ -146,21 +146,21 @@ final class TalkBook {
 
         func talk(_ r: Record) -> Talk {
             let l = live[r.id], age = now.timeIntervalSince(r.at)
-            var state = Talk.State.done, label = "סיים", text = r.topic, at = r.at, asked: Talk.State?, isLeft = false
+            var state = Talk.State.done, label = "Finished", text = r.topic, at = r.at, asked: Talk.State?, isLeft = false
             if let l, l.status == "busy" {
-                state = .working; at = l.since; label = "עובד כבר " + duration(max(60, now.timeIntervalSince(l.since))); text = ""
+                state = .working; at = l.since; label = "Working for " + duration(max(60, now.timeIntervalSince(l.since))); text = ""
             } else if let l, l.status != "idle", !l.status.isEmpty {
-                asked = .question; at = l.since; text = "עצר באמצע העבודה ומחכה לאישור או לתשובה"
+                asked = .question; at = l.since; text = "Stopped in the middle, waiting for an approval or an answer"
             } else if age < Self.patience, handled[r.id] != r.answer, !r.isArchived {
                 if r.unanswered != nil {
                     // Nobody can approve it any more, because the run is over. Of a daily task, only the last run matters.
-                    if r.schedule.map({ latestRun[$0] == r.at }) ?? true { state = .left; label = "נעצר"; text = "ביקש אישור לפעולה, לא קיבל תשובה והפסיק" }
+                    if r.schedule.map({ latestRun[$0] == r.at }) ?? true { state = .left; label = "Stopped"; text = "Asked to approve an action, got no answer and stopped" }
                 } else if r.isBlocked {
                     let end = ending(of: r)
                     // Opening the session after it asked means the question was seen. Threads are read elsewhere, so there only time tells.
                     let wasSeen = r.isThread || r.seen > r.at
                     if end.isClosed { text = "" }
-                    else if r.need == .others, !end.asks { state = .left; label = "מחכה למשהו אחר"; text = r.ask }
+                    else if r.need == .others, !end.asks { state = .left; label = "Waiting for something else"; text = r.ask }
                     else {
                         asked = end.isCard || r.need == .answer || r.need != .act && (end.asks || r.asksUser) ? .question : .chore
                         // What the app says it needs is not always what was asked.
@@ -169,7 +169,7 @@ final class TalkBook {
                     }
                 }
             }
-            if state == .done, r.isBlocked, age >= Self.patience, handled[r.id] != r.answer, !ending(of: r).isClosed { label = "נשאר פתוח מזמן"; text = r.ask }
+            if state == .done, r.isBlocked, age >= Self.patience, handled[r.id] != r.answer, !ending(of: r).isClosed { label = "Left open long ago"; text = r.ask }
             // Closing it here changed nothing in Claude, where it goes on waiting.
             var isShut = false
             if state == .done, r.isBlocked, !r.answer.isEmpty, handled[r.id] == r.answer, age < Self.month, !r.isArchived, r.schedule.map({ latestRun[$0] == r.at }) ?? true {
@@ -234,14 +234,14 @@ final class TalkBook {
                 // What an earlier one asked was answered, or the thread would not have gone on. Unless it stands and asks right now.
                 t.children += runs.dropFirst().map { old in
                     var old = old
-                    if old.needsYou || old.state == .left || old.isShut, ["", "idle"].contains(live[old.id]?.status ?? "") { old.state = .done; old.asked = nil; old.isShut = false; old.label = "המשיך בסשן חדש"; old.text = "" }
+                    if old.needsYou || old.state == .left || old.isShut, ["", "idle"].contains(live[old.id]?.status ?? "") { old.state = .done; old.asked = nil; old.isShut = false; old.label = "Went on in a new session"; old.text = "" }
                     return old
                 }
                 if let row = rows[thread] {
                     t.requests = pending(t.requests + row.requests)
                     if !row.name.isEmpty { t.title = row.name } else if t.title == Self.nameless, !row.title.isEmpty { t.title = row.title }
                     if t.title == t.text { t.text = "" }
-                    if row.status == "resolved" { if t.state != .working { t.state = .done; t.asked = nil; t.isShut = false; t.label = "נסגר"; t.text = "" } }
+                    if row.status == "resolved" { if t.state != .working { t.state = .done; t.asked = nil; t.isShut = false; t.label = "Closed"; t.text = "" } }
                     else if t.state == .done || t.state == .left, !isRead(t.id, t.answer), now.timeIntervalSince(t.at) < Self.week,
                             // The list is as old as the last visit to the project. What came later has a mark on the session itself.
                             row.isUnread || t.at > page!.readAt.addingTimeInterval(60) && shelf.unread.contains(t.id) { t.markUnread() }
@@ -250,18 +250,18 @@ final class TalkBook {
             }
             for row in rows.values where p.talks[row.id] == nil && row.status != "archived" { talks.append(remote(row, project: key, isHandled: handled[row.id] == row.last, isRead: isRead(row.id, row.last), now: now, requests: pending(row.requests))) }
             guard let latest = talks.map(\.at).max(), let name = [channel?.name, p.name].compactMap({ $0 }).first(where: { !$0.isEmpty }) else { continue }
-            var main = Talk(id: key, key: key, title: name, label: talks.count == 1 ? "שרשור אחד" : "\(talks.count) שרשורים", text: "", state: .done, at: channel.map { max($0.at, latest) } ?? latest,
+            var main = Talk(id: key, key: key, title: name, label: talks.count == 1 ? "1 thread" : "\(talks.count) threads", text: "", state: .done, at: channel.map { max($0.at, latest) } ?? latest,
                             answer: channel?.last ?? "", link: "claude://claude.ai/code/project/" + key, kind: .project, requests: pending(page?.requests ?? []), icon: channel?.icon, tint: channel?.tint)
             main.children = talks.sorted(by: Self.order)
             // Something is unread in the project, and it is not in any thread we know: it is in the project's own chat.
-            if channel?.isUnread == true, !isRead(key, main.answer), !talks.contains(where: { $0.state == .unread }) { main.state = .unread; main.text = "יש בפרויקט הודעה שלא קראת" }
+            if channel?.isUnread == true, !isRead(key, main.answer), !talks.contains(where: { $0.state == .unread }) { main.state = .unread; main.text = "The project has a message you did not read" }
             let circle = Circle(main: main, project: name, mark: key)
             // A project that is not in the app's list was archived or deleted there.
             if now.timeIntervalSince(latest) < Self.month, shelf.channels.isEmpty || channel != nil { reading.circles.append(circle) } else { reading.others.append(circle) }
         }
         reading.chats = shelf.chats.map { c in
             let isUnread = c.isUnread && !isRead("chat:" + c.id, c.last)
-            return Self.chat(c.id, title: c.title, label: isUnread ? "הודעה שלא קראת" : "אין הודעה חדשה", state: isUnread ? .unread : .done, at: c.at, answer: c.last, project: c.project)
+            return Self.chat(c.id, title: c.title, label: isUnread ? "Unread message" : "No new message", state: isUnread ? .unread : .done, at: c.at, answer: c.last, project: c.project)
         }
         // The chat side first, then the sessions of Claude Code. The strip draws a line between them.
         reading.circles.sort { ($0.isCode ? 1 : 0, $0.state.rawValue, $1.at, $0.main.id) < ($1.isCode ? 1 : 0, $1.state.rawValue, $0.at, $1.main.id) }
@@ -291,27 +291,27 @@ final class TalkBook {
         return Blind.allCases.filter { blindSince[$0].map { now.timeIntervalSince($0) >= Self.doubt } ?? false }
     }
 
-    static let nameless = "שרשור בלי שם"
+    static let nameless = "Unnamed thread"
 
     static func chat(_ id: String, title: String, label: String, state: Talk.State = .done, at: Date = .distantPast, answer: String = "", project: String = "") -> Circle {
-        Circle(main: Talk(id: "chat:" + id, key: "chat:" + id, title: title.isEmpty ? "שיחה בלי שם" : title, label: label, text: "", state: state, at: at, answer: answer, link: "claude://claude.ai/chat/" + id, kind: .chat),
+        Circle(main: Talk(id: "chat:" + id, key: "chat:" + id, title: title.isEmpty ? "Unnamed chat" : title, label: label, text: "", state: state, at: at, answer: answer, link: "claude://claude.ai/chat/" + id, kind: .chat),
                project: project, mark: "chat:" + id)
     }
 
     /// A thread that ran only in the cloud. All that is known about it is what the app keeps for its own list.
     private func remote(_ row: Shelf.Thread, project: String, isHandled: Bool, isRead: Bool, now: Date, requests: [Request]) -> Talk {
         let age = now.timeIntervalSince(row.at)
-        var state = Talk.State.done, label = "סיים", text = row.topic, asked: Talk.State?
-        if row.isWorking { state = .working; label = "עובד"; text = "" }
-        else if row.status == "resolved" { label = "נסגר"; text = "" }
+        var state = Talk.State.done, label = "Finished", text = row.topic, asked: Talk.State?
+        if row.isWorking { state = .working; label = "Working"; text = "" }
+        else if row.status == "resolved" { label = "Closed"; text = "" }
         else if row.status == "needs_input", !isHandled {
             text = row.ask.isEmpty ? row.topic : row.ask
-            if age >= Self.patience { label = "נשאר פתוח מזמן" }
+            if age >= Self.patience { label = "Left open long ago" }
             // The app only says that it waits. Without words for what it waits for, there is nothing to call for.
-            else if row.ask.isEmpty { state = .left; label = "נעצר בלי שאלה ידועה" }
+            else if row.ask.isEmpty { state = .left; label = "Stopped, no known question" }
             else {
                 let need = Self.need(row.ask)
-                if need == .others { state = .left; label = "מחכה למשהו אחר" } else { asked = need == .act ? .chore : .question }
+                if need == .others { state = .left; label = "Waiting for something else" } else { asked = need == .act ? .chore : .question }
             }
         }
         var t = Talk(id: row.id, key: row.id, title: Self.plain(row.title.isEmpty ? Self.nameless : row.title), label: label, text: Self.plain(text), state: state, at: row.at, answer: row.last,
@@ -343,12 +343,12 @@ final class TalkBook {
         if let known = needs[s] { return known }
         if needs.count > 2000 { needs = [:] }
         let n: Need
-        if s.contains(#/(?i)(^|\W)(כש\S+( \S+){0,4} (יגיע|יסיים|תגיע|יחזור)|when .{0,40}(arrives|finishes|is ready)|waiting (for|on) (CI|GitHub))/#) { n = .others }
+        if s.contains(#/(?i)(^|\W)(when .{0,40}(arrives|finishes|is ready|is back)|waiting (for|on) (CI|GitHub))/#) { n = .others }
         else if s.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?") { n = .answer }
-        else if s.contains(#/(?i)להתחבר|התחבר|להעלות|להגיש|להתקין|להפעיל|להריץ את ה|להדביק|לסרוק|לחבר|לפתוח את|בכרטיסייה הפתוחה|בכפתור|log ?in|sign in|upload|enable|install|top up|(^|\W)run (the|this|it)|paste|restart|plug|connect|merge PR|למזג בעצמך/#) { n = .act }
-        else if s.contains(#/(?i)לאשר|אישור|תאשר|approv/#) { n = .answer }
-        else if s.contains(#/(?i)(^|\W)(שלח|לשלוח|תשלח|send|share|attach|provide)(\W|$)/#) { n = .act }
-        else if s.contains(#/(?i)\?|מאושר|תשובה|להחליט|החלטה|ענה|לענות|לבחור|בחירה|confirm|answer|decide|choose|pick|reply/#) { n = .answer }
+        else if s.contains(#/(?i)log ?in|sign in|upload|submit|enable|install|top up|(^|\W)run (the|this|it)|paste|scan|restart|plug|connect|in the open tab|merge PR|merge it yourself/#) { n = .act }
+        else if s.contains(#/(?i)approv/#) { n = .answer }
+        else if s.contains(#/(?i)(^|\W)(send|share|attach|provide)(\W|$)/#) { n = .act }
+        else if s.contains(#/(?i)\?|confirm|answer|decide|choose|pick|reply/#) { n = .answer }
         else { n = .unclear }
         needs[s] = n
         return n
@@ -526,10 +526,10 @@ final class TalkBook {
     }
 
     static func folderName(_ folder: String, home: String) -> String {
-        if folder.contains("/scratch-workspaces/") { return "כללי" }
+        if folder.contains("/scratch-workspaces/") { return "General" }
         let start = folder.range(of: "/.claude/worktrees/").map { String(folder[..<$0.lowerBound]) } ?? folder
-        if start == home { return "כללי" }
+        if start == home { return "General" }
         let parts = start.split(separator: "/").map(String.init)
-        return parts.contains("לימודים") ? "לימודים" : parts.last ?? "כללי"
+        return parts.last ?? "General"
     }
 }

@@ -1,13 +1,11 @@
-# דופק · Dofek
+<p align="center"><img src="docs/images/banner.png" alt="Dofek: your Mac's pulse, and every Claude thread that needs you. The widget and the strip of circles, joined by a heartbeat line"></p>
 
-<p dir="rtl"><b>דופק</b> הוא ווידג'ט לשולחן העבודה של המק. הוא מראה כמה המחשב מתאמץ ומי מחזיק את הזיכרון, איזה שרתים וקונטיינרים נשארו פתוחים, ואיזה שרשור או סשן של Claude מחכה לכם, ולמה בדיוק.</p>
+# Dofek
 
 **Dofek** ("pulse" in Hebrew) is a small native macOS widget with two parts:
 
 - **The widget** sits on the desktop and shows how hard the Mac is working, who holds the memory, and which dev servers, containers and tunnels you left open.
 - **The strip** floats at the edge of the screen, with one circle for every Claude project and session, and tells you which of them needs you and for what.
-
-> The interface is in Hebrew only, and laid out right to left. This README is in English so that anyone can read the code and build on it.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-dark.png"><img src="docs/images/widget-light.png" height="560" alt="The widget: load, memory, disk, battery, open projects with their servers, and what was closed lately"></picture>
@@ -22,13 +20,15 @@
 - **Load:** processor, graphics, heat, battery, and what drains it.
 - **Memory and disk:** split between Claude, local models, Docker and everything else. Rest the pointer on a part to see what is in it.
 - **Open now:** every project with its servers, containers and tunnels, and for how long. Click one to close it. It asks first, and force is always a separate press.
-- **Closed lately:** start containers again, or open the folder.
+- **Recently closed:** start containers again, or open the folder.
 - **Colors:** orange is something open for more than a day, or using at least half a core. Red is a tunnel that is open to the internet.
 - **Reminders:** a notification about a tunnel open for more than an hour, or a project open for more than a day.
 
 ## The strip
 
-The number in the menu bar is how many sessions and threads wait for you. Click it to show or hide the strip, and drag the strip to the right, left or top of the screen.
+The number in the menu bar is how many sessions and threads wait for you. Click it to show or hide the strip, and drag the strip to the left, right or top of the screen.
+
+<p align="center"><img src="docs/images/marks.png" alt="Seven circles with their marks: question, to do, unread, working, open, pull request and quiet"></p>
 
 | Mark | Meaning |
 | --- | --- |
@@ -44,6 +44,7 @@ The number in the menu bar is how many sessions and threads wait for you. Click 
 - **Queue:** the gray circle collects everything that waits, from all projects: to answer, to do, to read.
 - **New prompt:** write first, and Dofek suggests where it belongs: a project, a thread, or a new chat. It opens the place in Claude. It never sends the prompt for you.
 - **Arrange:** right-click for the edit mode, to reorder, hide, rename, and change colors and symbols.
+- **Language:** the interface is in English, and so are the words that Dofek looks for when it tells a question from a task.
 - **Self-check:** if an update of Claude changes its files and Dofek cannot read them, the strip says so instead of looking calm.
 
 <p align="center">
@@ -65,9 +66,11 @@ open Dofek.app
 
 There is no Xcode project and there are no dependencies: `build.sh` compiles `Sources/*.swift` and signs the app for your own Mac.
 
-On its first launch Dofek adds itself to the login items. To change that, right-click the widget and turn off "הפעלה עם הדלקת המק". To remove Dofek, turn that off, quit it from the same menu ("סגירת הווידג'ט") and delete the folder.
+On its first launch Dofek adds itself to the login items. To change that, right-click the widget and turn off **Open at login**. To remove Dofek, turn that off, choose **Quit Dofek** in the same menu and delete the folder.
 
 ## Privacy: what it reads, and what leaves the Mac
+
+<p align="center"><img src="docs/images/data.png" alt="Dofek reads macOS counters, Docker and Ollama, and Claude's own files, all on your Mac. Only a new prompt goes out, to Claude, to suggest where it belongs"></p>
 
 Dofek has no server, no account and no analytics. It does read a lot, so here is all of it:
 
@@ -120,7 +123,9 @@ app=Dofek.app/Contents/MacOS/Dofek
 $app --talk-rules          # the rules of the strip, on invented sessions
 $app --rules               # the rules of the reminders, without sending any
 $app --pick-rules          # the rules of the model picker
+$app --compose-rules       # the rules of the new prompt
 $app --demo /tmp/widget    # draws the widget with invented data
+$app --made /tmp/strip     # draws the strip and its cards with invented sessions
 ```
 
 `--dump`, `--render`, `--details`, `--talks` and `--talk-audit` show your real projects and conversations, so look before you share what they print or draw. `--press` really closes things.

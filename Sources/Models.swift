@@ -151,34 +151,29 @@ struct Snapshot {
     var cpu: Double { cores.isEmpty ? 0 : cores.reduce(0, +) / Double(cores.count) }
 }
 
-// MARK: Hebrew wording
-
-/// Keeps a number and its Latin unit in left-to-right order inside a Hebrew line.
-func unit(_ text: String) -> String { "\u{2066}\(text)\u{2069}" }
+// MARK: Wording
 
 func gigabytes(_ bytes: UInt64) -> String {
     let gb = Double(bytes) / 1_073_741_824
-    return unit(gb < 1 ? "\(Int(gb * 1024)) MB" : gb < 9.95 ? String(format: "%.1f GB", gb) : "\(Int(gb.rounded())) GB")
+    return gb < 1 ? "\(Int(gb * 1024)) MB" : gb < 9.95 ? String(format: "%.1f GB", gb) : "\(Int(gb.rounded())) GB"
 }
 
 /// Disks are sold and shown in decimal gigabytes.
 func diskText(_ bytes: Int64) -> String {
     let gb = Double(bytes) / 1e9
-    return unit(gb < 1 ? "\(Int(gb * 1000)) MB" : gb < 9.95 ? String(format: "%.1f GB", gb) : "\(Int(gb.rounded())) GB")
+    return gb < 1 ? "\(Int(gb * 1000)) MB" : gb < 9.95 ? String(format: "%.1f GB", gb) : "\(Int(gb.rounded())) GB"
 }
 
+/// The space inside does not break, so that a number never ends a line without its unit.
 func duration(_ seconds: TimeInterval) -> String {
     let minutes = Int(seconds / 60), hours = minutes / 60, days = hours / 24
-    if days >= 14 { return "\(days / 7) שבועות" }
-    if days > 2 { return "\(days) ימים" }
-    if days == 2 { return "יומיים" }
-    if days == 1 { return "יום" }
-    if hours > 2 { return "\(hours) שעות" }
-    if hours == 2 { return "שעתיים" }
-    if hours == 1 { return "שעה" }
-    return minutes <= 1 ? "דקה" : "\(minutes) דקות"
+    func count(_ n: Int, _ unit: String) -> String { "\(n)\u{00A0}\(unit)\(n == 1 ? "" : "s")" }
+    if days >= 14 { return count(days / 7, "week") }
+    if days > 0 { return count(days, "day") }
+    if hours > 0 { return count(hours, "hour") }
+    return "\(max(1, minutes))\u{00A0}min"
 }
 
 func coresText(_ cores: Double) -> String {
-    cores >= 0.95 && cores < 1.05 ? "ליבה אחת" : String(format: "%.1f ליבות", cores)
+    cores >= 0.95 && cores < 1.05 ? "1 core" : String(format: "%.1f cores", cores)
 }
