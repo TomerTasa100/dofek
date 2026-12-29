@@ -124,3 +124,7 @@ $app --demo /tmp/widget    # draws the widget with invented data
 ```
 
 `--dump`, `--render`, `--details`, `--talks` and `--talk-audit` show your real projects and conversations, so look before you share what they print or draw. `--press` really closes things.
+
+## License
+
+[MIT](LICENSE)
