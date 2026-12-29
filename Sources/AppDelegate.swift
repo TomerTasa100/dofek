@@ -279,7 +279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let probe = NSPoint(x: corner.x - 40, y: corner.y - 40)
         if !NSScreen.screens.contains(where: { $0.visibleFrame.insetBy(dx: -20, dy: -20).contains(probe) }) {
             let f = (NSScreen.screens.first ?? NSScreen.main!).visibleFrame
-            corner = NSPoint(x: f.minX + gap + WidgetView.width, y: f.maxY - gap)
+            corner = NSPoint(x: f.maxX - gap, y: f.maxY - gap)      // the strip starts on the left
         }
         settle()
         corner = snapped(window.frame)
