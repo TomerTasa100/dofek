@@ -35,10 +35,13 @@
 <td valign="top">
 
 **Load**<br>
-Processor, graphics, heat, battery, and what drains it.
+CPU, GPU, heat, battery, and what drains it. When one app keeps the GPU busy, its name.
 
 **Memory and disk**<br>
-Split between Claude, local models, Docker and everything else. Rest the pointer on a part to see what is in it.
+Split between Claude, local models, Docker and everything else. Rest the pointer on a part to see what is in it. The line under the memory bar says how pressed the memory really is, and turns orange when macOS is moving a lot of it to the disk.
+
+**Local models**<br>
+For every model that Ollama holds: its size, whether it runs on the GPU or partly on the CPU, and until when it stays loaded.
 
 **Open now**<br>
 Every project with its servers, containers and tunnels, and for how long. Click one to close it. It asks first, and force is always a separate press.
@@ -64,7 +67,7 @@ The strip floats at the edge of the screen, with one circle for every Claude pro
 
 ### What the marks mean
 
-<p align="center"><img src="docs/images/marks.png" alt="Seven circles with their marks: question, to do, unread, working, open, pull request and quiet"></p>
+<p align="center"><img src="docs/images/marks.png" alt="Eight circles with their marks: question, to do, unread, working, may be old, open, pull request and quiet"></p>
 
 <details>
 <summary>The same as a table</summary>
@@ -75,6 +78,7 @@ The strip floats at the edge of the screen, with one circle for every Claude pro
 | Yellow ring with an arrow | Something has to be done by you: sign in, upload, run |
 | Blue number | Messages you have not read |
 | Green dot | Working now |
+| Hollow gray dot | May be old: a cloud thread that worked when the Claude app last looked, or a project with newer activity. The card says as of when |
 | Dashed ring | Open, with no question that is known |
 | Purple badge | An open pull request |
 | No mark | Quiet |
@@ -191,6 +195,7 @@ To remove it, take the folder out of that list.
 app=Dofek.app/Contents/MacOS/Dofek
 $app --talk-rules          # the rules of the strip, on invented sessions
 $app --rules               # the rules of the reminders, without sending any
+$app --model-rules         # what is said about a loaded model
 $app --pick-rules          # the rules of the model picker
 $app --compose-rules       # the rules of the new prompt
 $app --demo /tmp/widget    # draws the widget with invented data
