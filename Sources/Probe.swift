@@ -162,8 +162,10 @@ final class SystemProbe {
 
     static let totalMemory = ProcessInfo.processInfo.physicalMemory
 
-    /// Same definition Activity Monitor uses for "Memory Used": app memory + wired + compressed.
-    func usedMemory() -> UInt64 {
+    private var lastSwap: (pages: UInt64, at: Date)?
+
+    /// `used` has the definition Activity Monitor uses for "Memory Used": app memory + wired + compressed.
+    func memory() -> (used: UInt64, swap: UInt64, swapRate: Double, available: Double) {
         var v = vm_statistics64()
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
         let kr = withUnsafeMutablePointer(to: &v) {
@@ -171,9 +173,21 @@ final class SystemProbe {
                 host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count)
             }
         }
-        guard kr == KERN_SUCCESS else { return 0 }
+        guard kr == KERN_SUCCESS else { return (0, 0, 0, 0) }
         let app = UInt64(v.internal_page_count) - min(UInt64(v.internal_page_count), UInt64(v.purgeable_count))
-        return (app + UInt64(v.wire_count) + UInt64(v.compressor_page_count)) * UInt64(getpagesize())
+        let page = UInt64(getpagesize()), used = (app + UInt64(v.wire_count) + UInt64(v.compressor_page_count)) * page
+
+        let moved = (pages: v.swapins + v.swapouts, at: Date())
+        var rate = 0.0
+        if let before = lastSwap, moved.pages >= before.pages {
+            rate = Double((moved.pages - before.pages) * page) / max(0.1, moved.at.timeIntervalSince(before.at))
+        }
+        lastSwap = moved
+        var swap = xsw_usage(), swapSize = MemoryLayout<xsw_usage>.size
+        sysctlbyname("vm.swapusage", &swap, &swapSize, nil, 0)
+        var level: Int32 = 0, levelSize = MemoryLayout<Int32>.size
+        sysctlbyname("kern.memorystatus_level", &level, &levelSize, nil, 0)
+        return (used, swap.xsu_used, rate, Double(level) / 100)
     }
 
     /// 1 normal, 2 warning, 4 critical.
@@ -197,19 +211,44 @@ final class SystemProbe {
         return nil
     }
 
-    func gpuLoad() -> Double {
+    private var lastGPU: (time: [UInt64: UInt64], at: Date)?   // GPU nanoseconds of every open connection to it
+
+    /// The load of the GPU, the memory it holds, and the share of each process. The driver counts all users' processes.
+    func gpu() -> (load: Double, memory: UInt64, byPid: [pid_t: Double]) {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS
-        else { return 0 }
+        else { return (0, 0, [:]) }
         defer { IOObjectRelease(iterator) }
-        var best = 0.0
+        func property(_ entry: io_registry_entry_t, _ name: String) -> Any? { IORegistryEntryCreateCFProperty(entry, name as CFString, nil, 0)?.takeRetainedValue() }
+        var load = 0.0, memory: UInt64 = 0, time: [UInt64: UInt64] = [:], byPid: [pid_t: Double] = [:]
+        let now = Date(), elapsed = lastGPU.map { now.timeIntervalSince($0.at) * 1e9 } ?? 0
         while case let service = IOIteratorNext(iterator), service != 0 {
             defer { IOObjectRelease(service) }
-            if let stats = IORegistryEntryCreateCFProperty(service, "PerformanceStatistics" as CFString, nil, 0)?
-                .takeRetainedValue() as? [String: Any],
-               let use = stats["Device Utilization %"] as? NSNumber { best = max(best, use.doubleValue / 100) }
+            if let stats = property(service, "PerformanceStatistics") as? [String: Any] {
+                load = max(load, ((stats["Device Utilization %"] as? NSNumber)?.doubleValue ?? 0) / 100)
+                memory += (stats["In use system memory"] as? NSNumber)?.uint64Value ?? 0
+            }
+            var children: io_iterator_t = 0
+            guard IORegistryEntryGetChildIterator(service, kIOServicePlane, &children) == KERN_SUCCESS else { continue }
+            defer { IOObjectRelease(children) }
+            while case let client = IOIteratorNext(children), client != 0 {
+                defer { IOObjectRelease(client) }
+                guard let uses = property(client, "AppUsage") as? [[String: Any]], !uses.isEmpty else { continue }
+                var id: UInt64 = 0
+                IORegistryEntryGetRegistryEntryID(client, &id)
+                let spent = uses.reduce(UInt64(0)) { $0 + (($1["accumulatedGPUTime"] as? NSNumber)?.uint64Value ?? 0) }
+                time[id] = spent
+                // A connection that was not there before did all of its work since then.
+                let before = lastGPU?.time[id] ?? 0
+                guard elapsed > 0, spent > before, let creator = property(client, "IOUserClientCreator") as? String,   // "pid 225, ollama"
+                      let pid = creator.split(separator: ",").first?.split(separator: " ").last.flatMap({ pid_t($0) }) else { continue }
+                byPid[pid, default: 0] += min(1, Double(spent - before) / elapsed)
+            }
         }
-        return best
+        lastGPU = (time, now)
+        // The driver's own number is one short moment. The work of the processes since the last look is steadier.
+        if elapsed > 0, !time.isEmpty { load = min(1, byPid.values.reduce(0, +)) }
+        return (load, memory, byPid)
     }
 }
 

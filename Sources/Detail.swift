@@ -39,11 +39,11 @@ struct Detail {
 
     private static let system = "macOS and system services"
 
-    private static func color(_ app: String) -> NSColor { app == "Claude" ? Ink.claude : app == "Docker" ? Ink.docker : Ink.other }
+    private static func color(_ app: AppUse) -> NSColor { app.isModel ? Ink.models : app.name == "Claude" ? Ink.claude : app.name == "Docker" ? Ink.docker : Ink.other }
 
     /// The biggest few, and one line for what cannot be read because it belongs to macOS.
     private static func ranked(_ apps: [AppUse], by size: (AppUse) -> Double, least: Double, rest: Double, text: (Double) -> String) -> [Line] {
-        let sorted = apps.map { (name: $0.name, size: size($0), color: color($0.name)) }.sorted { $0.size > $1.size }
+        let sorted = apps.map { (name: $0.name, size: size($0), color: color($0)) }.sorted { $0.size > $1.size }
         var all = sorted.filter { $0.size >= least }.prefix(8).map { $0 }
         if rest >= least { all.append((system, rest, Ink.other)); all.sort { $0.size > $1.size } }
         let small = sorted.map(\.size).reduce(0, +) + max(0, rest) - all.map(\.size).reduce(0, +)
@@ -56,8 +56,10 @@ struct Detail {
     private static func cpu(_ s: Snapshot) -> Detail {
         let busy = s.cores.reduce(0, +)
         let lines = ranked(s.apps, by: \.cores, least: 0.05, rest: busy - s.apps.map(\.cores).reduce(0, +)) { String(format: "%.1f", max(0.1, $0)) }
-        return Detail(title: "What keeps the CPU busy", value: "\(String(format: "%.1f", busy)) of \(s.cores.count) cores", groups: [Group(lines: lines)],
-                      notes: lines.isEmpty ? ["Nothing keeps it busy right now"] : ["The numbers are cores: 1.0 is one whole core"])
+        let graphics = ranked(s.apps, by: \.gpu, least: 0.01, rest: s.systemGPU) { "\(Int(($0 * 100).rounded()))%" }
+        return Detail(title: "What keeps the CPU busy", value: "\(String(format: "%.1f", busy)) of \(s.cores.count) cores", groups: [Group(lines: lines), Group(title: "What keeps the GPU busy", lines: graphics)],
+                      notes: [lines.isEmpty ? "Nothing keeps the CPU busy right now" : "The CPU numbers are cores: 1.0 is one whole core"]
+                          + (graphics.isEmpty ? ["The GPU is idle"] : []) + (s.gpuMemory > 0 ? ["The GPU holds \(gigabytes(s.gpuMemory)) of memory now"] : []))
     }
 
     private static func power(_ s: Snapshot) -> Detail {
@@ -74,7 +76,8 @@ struct Detail {
         var lines = ranked(apps, by: { Double($0.memory) }, least: 50_000_000, rest: total - apps.map { Double($0.memory) }.reduce(0, +)) { gigabytes(UInt64($0)) }
         for i in lines.indices where lines[i].name == "Models" { lines[i].color = Ink.models }
         if s.otherOllama { for i in lines.indices where lines[i].name == system { lines[i].name = "macOS, other users and system services" } }
-        return Detail(title: all ? "What fills the memory" : "Other memory", value: gigabytes(UInt64(total)), groups: [Group(lines: lines)])
+        return Detail(title: all ? "What fills the memory" : "Other memory", value: gigabytes(UInt64(total)), groups: [Group(lines: lines)],
+                      notes: all ? ["The Mac can free \(Int((s.available * 100).rounded()))% of the memory right away"] + (s.swap > 0 ? ["Swap on the disk: \(gigabytes(s.swap)), " + (s.isSwapping ? "moving right now" : "not moving right now")] : []) : [])
     }
 
     // MARK: Claude
@@ -107,8 +110,8 @@ struct Detail {
     // MARK: Models and Docker
 
     private static func models(_ s: Snapshot) -> Detail {
-        Detail(title: "Models", value: s.modelMemory > 0 ? gigabytes(s.modelMemory) : "", groups: [Group(lines: s.models.map { Line(name: $0.title, value: $0.detail, color: Ink.models) })],
-               notes: s.models.isEmpty ? ["No model is loaded"] : [])
+        Detail(title: "Models", value: s.modelMemory > 0 ? gigabytes(s.modelMemory) : "", groups: [Group(lines: s.models.map { Line(name: $0.title, note: $0.model?.place ?? "", value: $0.detail, color: Ink.models, isActive: $0.model?.isSplit == true) })],
+               notes: s.models.isEmpty ? ["No model is loaded"] : s.models.contains { $0.model?.isSplit == true } ? ["A model that does not fit in the GPU as a whole works slower"] : [])
     }
 
     private static func docker(_ s: Snapshot) -> Detail {

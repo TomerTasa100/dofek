@@ -53,10 +53,10 @@ final class StripView: InkView {
     /// Standing, the first is on top. Lying, it is on the left.
     func rect(_ i: Int) -> NSRect { slot(Self.edge + CGFloat(i - first) * Self.step + (split.map { i >= $0 } == true ? Self.seam : 0)) }
     private func rect(_ t: Tool) -> NSRect { slot(Self.edge + CGFloat(places - first + t.rawValue) * Self.step + (split == nil ? 0 : Self.seam) + Self.seam) }
-    private func holds(_ r: NSRect, _ p: NSPoint) -> Bool {
-        let spare = (Self.step - Self.circle) / 2
-        return r.insetBy(dx: isLying ? -spare : -6, dy: isLying ? -6 : -spare).contains(p)
-    }
+    /// Only the circle itself. Around it there is room to click twice, to drag and to pull an edge without a card opening.
+    private func holds(_ r: NSRect, _ p: NSPoint) -> Bool { hypot(p.x - r.midX, p.y - r.midY) <= Self.circle / 2 }
+    /// The minus stands on the corner of a circle, mostly outside it.
+    private func minus(at p: NSPoint) -> Int? { isEditing && grip(at: p) == nil ? (0..<shown).first { Self.minus(rect($0)).insetBy(dx: -4, dy: -4).contains(p) } : nil }
     private func grip(at p: NSPoint) -> Grip? {
         let near = min(8, 6 / scale)
         guard bounds.contains(p) else { return nil }
@@ -221,7 +221,8 @@ final class StripView: InkView {
         if isDragging { isDragging = false; onDropped?(); return }
         let p = convert(event.locationInWindow, from: nil)
         if isEditing, let t = Tool.allCases.first(where: { holds(rect($0), p) }) { onTool?(t) }
-        else if let i = place(at: p), i < shown, i >= 0 || !isEditing { isEditing && Self.minus(rect(i)).insetBy(dx: -4, dy: -4).contains(p) ? onHide?(i) : onOpen?(i, event.clickCount) }
+        else if let i = minus(at: p) { onHide?(i) }
+        else if let i = place(at: p), i < shown, i >= 0 || !isEditing { onOpen?(i, event.clickCount) }
     }
     override func menu(for event: NSEvent) -> NSMenu? {
         let i = place(at: convert(event.locationInWindow, from: nil))
@@ -674,6 +675,9 @@ final class Strip: NSObject {
             }
             func middle(_ i: Int) -> NSPoint { let r = view.rect(i); return view.convert(NSPoint(x: r.midX, y: r.midY), to: nil) }
             pointed = nil; side = .top; spot = nil; settle()
+            let one = view.rect(0), spare = (StripView.step - StripView.circle) / 2
+            func rests(_ x: CGFloat, _ y: CGFloat) -> Int? { view.mouseMoved(with: event(.mouseMoved, view.convert(NSPoint(x: x, y: y), to: nil), in: window)); defer { view.point(at: nil) }; return view.hovered }
+            expect("the pointer opens a circle only on the circle itself", rests(one.midX, one.midY) == 0 && rests(one.minX + 1, one.midY) == 0 && rests(one.minX - spare, one.midY) == nil && rests(one.minX + 2, one.minY + 2) == nil)
             guard let i = view.beads.firstIndex(where: { $0.below.count > 2 }) else { print("nothing holds circles now"); NSApp.terminate(nil); return }
             press(view, middle(i)); pointed = nil; unfold()
             expect("a click opens the card, and it stays when the pointer leaves", tree.isShown && card.root?.key == view.beads[i].key)

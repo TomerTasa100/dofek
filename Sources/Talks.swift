@@ -23,11 +23,14 @@ struct Talk {
     var isShut = false        // it was closed here, and in Claude it still waits
     var run = ""              // the session's id in Claude Code, only of what runs on this Mac
     var uses = Pick()         // the model and effort that Claude itself shows for it
+    var asOf: Date?           // what is said here was so then, and something may have changed since
 
     var isProject: Bool { kind == .project }
     var all: [Talk] { [self] + children.flatMap(\.all) }
     var needsYou: Bool { state == .question || state == .chore }
     var isOld: Bool { state == .left && asked != nil }
+    /// Something in it works now, and not only when the app last looked.
+    var isAtWork: Bool { all.contains { $0.state == .working && $0.asOf == nil } }
     /// Asks for what it asked. What was seen and not answered in a day is still open, but it no longer calls.
     mutating func ask(_ a: State, isLeft: Bool) {
         asked = a; state = isLeft ? .left : a
@@ -94,6 +97,7 @@ final class TalkBook {
     private static let week: TimeInterval = 7 * 86_400  // an unread message older than this is history
     private static let recent: TimeInterval = 2 * 3600  // finished sessions stay this long, to look back at them
     private static let month: TimeInterval = 30 * 86_400 // a project with no thread newer than this is not shown
+    private static let fresh: TimeInterval = 120        // a list of threads that was read longer ago says what was, and not what is
     private let home: String
     private var records: [String: (stamp: timespec, record: Record?, isWhole: Bool)] = [:]     // by path
     private var strange: [String: (stamp: timespec, isStrange: Bool)] = [:]     // files of running sessions, and whether they said nothing we know
@@ -248,11 +252,17 @@ final class TalkBook {
                 }
                 talks.append(t)
             }
-            for row in rows.values where p.talks[row.id] == nil && row.status != "archived" { talks.append(remote(row, project: key, isHandled: handled[row.id] == row.last, isRead: isRead(row.id, row.last), now: now, requests: pending(row.requests))) }
+            for row in rows.values where p.talks[row.id] == nil && row.status != "archived" { talks.append(remote(row, project: key, isHandled: handled[row.id] == row.last, isRead: isRead(row.id, row.last), readAt: page!.readAt, now: now, requests: pending(row.requests))) }
             guard let latest = talks.map(\.at).max(), let name = [channel?.name, p.name].compactMap({ $0 }).first(where: { !$0.isEmpty }) else { continue }
             var main = Talk(id: key, key: key, title: name, label: talks.count == 1 ? "1 thread" : "\(talks.count) threads", text: "", state: .done, at: channel.map { max($0.at, latest) } ?? latest,
                             answer: channel?.last ?? "", link: "claude://claude.ai/code/project/" + key, kind: .project, requests: pending(page?.requests ?? []), icon: channel?.icon, tint: channel?.tint)
             main.children = talks.sorted(by: Self.order)
+            // The app reads a project's threads when it is opened, and hears of activity in it all the time. Activity that a thread on this Mac
+            // explains is no news: such threads are read here from their own files.
+            if let page, let channel, !p.talks.values.joined().contains(where: \.isAtWork) {
+                let known = p.talks.values.joined().map(\.at).reduce(page.readAt, max)
+                if channel.at > known.addingTimeInterval(60) { main.asOf = page.readAt }
+            }
             // Something is unread in the project, and it is not in any thread we know: it is in the project's own chat.
             if channel?.isUnread == true, !isRead(key, main.answer), !talks.contains(where: { $0.state == .unread }) { main.state = .unread; main.text = "The project has a message you did not read" }
             let circle = Circle(main: main, project: name, mark: key)
@@ -299,10 +309,10 @@ final class TalkBook {
     }
 
     /// A thread that ran only in the cloud. All that is known about it is what the app keeps for its own list.
-    private func remote(_ row: Shelf.Thread, project: String, isHandled: Bool, isRead: Bool, now: Date, requests: [Request]) -> Talk {
-        let age = now.timeIntervalSince(row.at)
+    private func remote(_ row: Shelf.Thread, project: String, isHandled: Bool, isRead: Bool, readAt: Date, now: Date, requests: [Request]) -> Talk {
+        let age = now.timeIntervalSince(row.at), isFresh = now.timeIntervalSince(readAt) < Self.fresh
         var state = Talk.State.done, label = "Finished", text = row.topic, asked: Talk.State?
-        if row.isWorking { state = .working; label = "Working"; text = "" }
+        if row.isWorking { state = .working; label = isFresh ? "Working" : "Was working " + Self.moment(readAt, now: now); text = "" }
         else if row.status == "resolved" { label = "Closed"; text = "" }
         else if row.status == "needs_input", !isHandled {
             text = row.ask.isEmpty ? row.topic : row.ask
@@ -317,10 +327,20 @@ final class TalkBook {
         var t = Talk(id: row.id, key: row.id, title: Self.plain(row.title.isEmpty ? Self.nameless : row.title), label: label, text: Self.plain(text), state: state, at: row.at, answer: row.last,
                     link: "claude://claude.ai/code/project/\(project)?thread=\(row.id)", kind: .thread, requests: requests)
         t.uses = row.uses
+        if state == .working, !isFresh { t.asOf = readAt }
         if let asked { t.ask(asked, isLeft: age > Self.day && !row.isUnread) }
         else if state == .done || state == .left, row.isUnread, row.status != "resolved", !isRead, age < Self.week { t.markUnread() }
         else if isHandled, state == .done, row.status == "needs_input", age < Self.month { t.shut(Self.plain(row.ask.isEmpty ? row.topic : row.ask)) }
         return t
+    }
+
+    /// When something was: at 10:16, yesterday at 18:14, on Dec 22. A bare one goes after "as of".
+    static func moment(_ d: Date, isBare: Bool = false, now: Date = Date()) -> String {
+        let days = Calendar.current, p = days.dateComponents([.day, .month, .hour, .minute], from: d), clock = String(format: "%d:%02d", p.hour!, p.minute!)
+        if days.isDate(d, inSameDayAs: now) { return (isBare ? "" : "at ") + clock }
+        if let y = days.date(byAdding: .day, value: -1, to: now), days.isDate(d, inSameDayAs: y) { return "yesterday at " + clock }
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return (isBare ? "" : "on ") + "\(months[(p.month! - 1) % 12]) \(p.day!)"
     }
 
     private static func order(_ a: Talk, _ b: Talk) -> Bool { (a.strongest.rawValue, b.at, a.id) < (b.strongest.rawValue, a.at, b.id) }

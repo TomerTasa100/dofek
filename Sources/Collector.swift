@@ -13,7 +13,7 @@ final class Collector {
     private var containers: [Container] = []
     private var containerCPU: [String: (total: Double, at: Date)] = [:]
     private var dockerRunning = false
-    private var ollamaModels: [(name: String, size: UInt64, expires: Date?)] = []
+    private var ollamaModels: [LoadedModel] = []
     private var battery: Battery?
 
     private var responsible: [pid_t: String] = [:]
@@ -38,12 +38,14 @@ final class Collector {
         "launchd_sim", "llama-server", "xcodebuild", "blender", "Blender",
     ]
     private static let shells: Set<String> = ["zsh", "bash"]
+    static let otherOllama = "Another user's Ollama"
 
     func collect(slow: Bool) -> Snapshot {
         var s = Snapshot()
         s.cores = system.coreLoads()
-        s.gpu = system.gpuLoad()
-        s.usedMemory = system.usedMemory()
+        let gpu = system.gpu(), memory = system.memory()
+        s.gpu = gpu.load; s.gpuMemory = gpu.memory
+        s.usedMemory = memory.used; s.available = memory.available; s.swap = memory.swap; s.swapRate = memory.swapRate
         s.pressure = system.memoryPressure()
         s.thermal = ProcessInfo.processInfo.thermalState
 
@@ -68,7 +70,7 @@ final class Collector {
         }
 
         var coresByApp: [String: Double] = [:], wattsByApp: [String: Double] = [:]
-        var memoryByApp: [String: UInt64] = [:]
+        var memoryByApp: [String: UInt64] = [:], gpuByApp: [String: Double] = [:], modelApps: Set<String> = [Self.otherOllama]
         var sessionCores: [pid_t: Double] = [:], sessionMemory: [pid_t: UInt64] = [:]
         var projects: [String: Project] = [:]     // by folder, so servers and containers of one project meet
         var others: [String: (item: Item, ids: [ProcessID])] = [:]
@@ -78,19 +80,26 @@ final class Collector {
         for p in all {
             if p.uid != me, p.name == "ollama" {
                 s.otherOllama = true
-                if !s.models.contains(where: { $0.title == "Another user's Ollama" }) {
-                    s.models.append(Item(title: "Another user's Ollama", detail: "Running",
+                if !s.models.contains(where: { $0.title == Self.otherOllama }) {
+                    s.models.append(Item(title: Self.otherOllama, detail: "Running",
                         tooltip: "It runs under a separate user, so its memory is not known here\nIt cannot be closed from here"))
                 }
             }
-            guard p.uid == me else { continue }
+            let graphics = gpu.byPid[p.pid] ?? 0
+            guard p.uid == me else {
+                if p.name == "ollama" { gpuByApp[Self.otherOllama, default: 0] += graphics } else { s.systemGPU += graphics }
+                continue
+            }
             let owner = app(owning: p, byPid)
             coresByApp[owner, default: 0] += p.cores
             wattsByApp[owner, default: 0] += p.watts
 
             let isModel = p.role == .modelRunner
+            // A model server that was started from Claude is still a model.
+            let runner = !isModel ? owner : p.name == "ollama" ? "Ollama" : Self.appName(p.path) ?? p.name
+            if graphics > 0 { gpuByApp[runner, default: 0] += graphics }
             if !isModel { memoryByApp[owner, default: 0] += p.footprint }
-            if isModel { s.modelMemory += p.footprint }
+            if isModel { s.modelMemory += p.footprint; modelApps.insert(runner) }
             else if owner == "Claude" { s.claudeMemory += p.footprint }
             else if owner == "Docker" { s.dockerMemory += p.footprint }
 
@@ -178,18 +187,16 @@ final class Collector {
         watts = wattsByApp.reduce(into: [:]) { $0[$1.key] = (watts[$1.key] ?? $1.value) * 0.75 + $1.value * 0.25 }
         if let top = watts.max(by: { $0.value < $1.value }), top.value >= 0.3 { s.hungriest = (top.key, top.value) }
 
-        s.apps = Set(memoryByApp.keys).union(coresByApp.keys).map {
-            AppUse(name: $0, memory: memoryByApp[$0] ?? 0, cores: coresByApp[$0] ?? 0, watts: watts[$0] ?? 0)
+        if let top = gpuByApp.max(by: { $0.value < $1.value }), top.value >= 0.3 { s.heaviestGPU = (top.key, top.value) }
+
+        s.apps = Set(memoryByApp.keys).union(coresByApp.keys).union(gpuByApp.keys).map {
+            AppUse(name: $0, memory: memoryByApp[$0] ?? 0, cores: coresByApp[$0] ?? 0, watts: watts[$0] ?? 0, gpu: gpuByApp[$0] ?? 0, isModel: modelApps.contains($0))
         }
         s.containerList = containers.map { ContainerUse(name: $0.label, project: $0.folder.flatMap(projectRoot)?.name ?? $0.project, uptime: $0.uptime, memory: $0.memory, cores: $0.cores) }
 
         for m in ollamaModels {
-            var detail = gigabytes(m.size)
-            if let left = m.expires?.timeIntervalSinceNow {
-                if left > 86_400 * 30 { detail += ", stays loaded" }
-                else if left > 0 { detail += ", unloads in " + duration(left) }
-            }
-            s.models.insert(Item(title: m.name, detail: detail, tooltip: "In memory through Ollama\nUnloading frees the memory and does not delete the model", stop: .unloadModel(m.name)), at: 0)
+            s.models.insert(Item(title: m.name, detail: gigabytes(m.size), tooltip: "In memory through Ollama\n" + (m.isSplit ? "It does not fit in the GPU as a whole, so it works slower\n" : "") + "Unloading frees the memory and does not delete the model",
+                                 stop: .unloadModel(m.name), model: m), at: 0)
         }
         if let p = ollamaServer, ollamaModels.isEmpty {
             s.models.append(Item(title: "Ollama", detail: "Running, no model loaded", tooltip: "The local server, port 11434, process \(p.pid)",
@@ -249,10 +256,7 @@ final class Collector {
         ollamaModels = []
         if ollamaRunning, let reply = LocalHTTP.json("/api/ps", port: 11434) as? [String: Any],
            let models = reply["models"] as? [[String: Any]] {
-            for m in models {
-                let size = (m["size"] as? NSNumber)?.uint64Value ?? 0
-                ollamaModels.append((m["name"] as? String ?? "model", size, (m["expires_at"] as? String).flatMap(Self.parseDate)))
-            }
+            ollamaModels = models.map(Self.parseModel)
         }
         refreshContainers(running: docker)
     }
@@ -355,6 +359,11 @@ final class Collector {
         let root = ((found as NSString).lastPathComponent, found)
         roots[folder] = root
         return root
+    }
+
+    static func parseModel(_ m: [String: Any]) -> LoadedModel {
+        LoadedModel(name: m["name"] as? String ?? "model", size: (m["size"] as? NSNumber)?.uint64Value ?? 0,
+                    onGPU: (m["size_vram"] as? NSNumber)?.uint64Value, expires: (m["expires_at"] as? String).flatMap(parseDate))
     }
 
     private static func parseDate(_ text: String) -> Date? {

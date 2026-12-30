@@ -116,12 +116,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Rests an imaginary pointer on each part and prints where the card opened, then checks that a window on top silences it.
     func checkHover() {
-        let ids = ["#cpu", "Memory", "part:Memory:Claude", "part:Memory:Docker", "part:Disk:Docker", "#power", "item:Claude Code"]
+        let ids = ["#cpu", "Memory", "#pressure", "part:Memory:Claude", "part:Memory:Docker", "part:Disk:Docker", "#power", "item:Claude Code"]
         let cover = NSWindow(contentRect: window.frame, styleMask: .borderless, backing: .buffered, defer: false)
         cover.isReleasedWhenClosed = false
         func step(_ i: Int) {
             guard i <= ids.count else { cover.orderOut(nil); print("left:", panel.isShown ? "STILL SHOWN" : "hidden"); fflush(stdout); NSApp.terminate(nil); return }
-            let id = i < ids.count ? ids[i] : ids[2]
+            let id = i < ids.count ? ids[i] : ids[3]
             if i == ids.count { view.point(at: nil); cover.orderFrontRegardless() }
             guard let r = view.rect(of: id) else { print(id, "no such target"); step(i + 1); return }
             let p = NSPoint(x: id.hasPrefix("part") ? r.midX : 60, y: r.midY)

@@ -36,6 +36,7 @@ enum Diagnostics {
         if let i = arguments.firstIndex(of: "--talk-watch") { talkWatch(arguments.count > i + 1 ? Double(arguments[i + 1]) ?? 60 : 60); return true }
         if arguments.contains("--talk-rules") { talkRules(); return true }
         if arguments.contains("--rules") { rules(); return true }
+        if arguments.contains("--model-rules") { modelRules(); return true }
         if arguments.contains("--pick-rules") { pickRules(); return true }
         if let path = value("--picks") { pickPictures(path); return true }
         if arguments.contains("--compose-rules") { composeRules(); return true }
@@ -77,7 +78,7 @@ enum Diagnostics {
         var failures = 0
         func expect(_ name: String, _ want: String, handled: [String: String] = [:], seen: [String: String] = [:]) {
             Thread.sleep(forTimeInterval: 0.01)
-            func say(_ t: Talk) -> String { "\(t.isProject ? "PROJECT" : t.id):\(t.state)" + (t.isShut ? "+shut" : "") + (t.requests.isEmpty ? "" : "+PR") + (t.children.isEmpty ? "" : "(" + t.children.map(say).joined(separator: " ") + ")") }
+            func say(_ t: Talk) -> String { "\(t.isProject ? "PROJECT" : t.id):\(t.state)" + (t.isShut ? "+shut" : "") + (t.asOf == nil ? "" : "+old") + (t.requests.isEmpty ? "" : "+PR") + (t.children.isEmpty ? "" : "(" + t.children.map(say).joined(separator: " ") + ")") }
             let got = book.read(handled: handled, seen: seen, now: now).circles.map { say($0.main) }.joined(separator: " ")
             if got != want { failures += 1 }
             print(got == want ? "ok  " : "FAIL", name, "->", got.isEmpty ? "(nothing)" : got, got == want ? "" : "  wanted \(want)")
@@ -149,9 +150,26 @@ enum Diagnostics {
         shelf.channels = ["chan_2": Shelf.Channel()]; expect("a project that is archived in the app", "")
         threadSession("t5", hours: 5, of: "cmsg_5"); page([cloud("cmsg_5", "idle")]); shelf.unread = ["t5"]
         expect("a thread that was opened since its last message", "PROJECT:done(t5:done)")
-        shelf.projects["chan_1"]!.readAt = now.addingTimeInterval(-6 * 3600); expect("a message that came after the project was last opened", "PROJECT:done(t5:unread)")
+        shelf.projects["chan_1"]!.readAt = now.addingTimeInterval(-6 * 3600); expect("a message that came after the project was last opened", "PROJECT:done+old(t5:unread)")
         page([cloud("cmsg_5", "archived")]); expect("the thread was archived", "")
         try! files.removeItem(atPath: records + "/local_t5.json")
+        // What the app knows of threads in the cloud is as old as its last visit to the project.
+        func visited(_ ago: Double, active: Double) { shelf.projects["chan_1"]!.readAt = now.addingTimeInterval(-ago * 60); shelf.channels["chan_1"]!.at = now.addingTimeInterval(-active * 60) }
+        page([cloud("c1", "working", working: true)]); visited(1, active: 2); expect("a cloud thread works, by a list that was just read", "PROJECT:done(c1:working)")
+        visited(10, active: 12); expect("the same list ten minutes later", "PROJECT:done(c1:working+old)")
+        visited(10, active: 3); expect("and something happened in the project since", "PROJECT:done+old(c1:working+old)")
+        page([cloud("c1", "idle")]); visited(10, active: 3); expect("nothing worked, and something happened since", "PROJECT:done+old(c1:done)")
+        visited(10, active: 9.5); expect("it happened while the list was read", "PROJECT:done(c1:done)")
+        page([cloud("c1", "needs_input", ask: "to approve")]); visited(10, active: 3); expect("a question from an old list still asks", "PROJECT:done+old(c1:question)")
+        threadSession("t6", hours: 0.05, of: "cmsg_6"); page([cloud("c1", "idle"), cloud("cmsg_6", "working", working: true)]); visited(10, active: 3.2); expect("a thread on this Mac did it, and finished", "PROJECT:done(t6:done c1:done)")
+        visited(10, active: 0.5); expect("and something else happened after it", "PROJECT:done+old(t6:done c1:done)")
+        try! json(["pid": Int(getpid()), "hostSessionId": "t6", "status": "busy", "statusUpdatedAt": ms(0.1)]).write(to: URL(fileURLWithPath: live + "/1.json")); expect("a thread on this Mac works now", "PROJECT:done(t6:working c1:done)")
+        status(nil); try! files.removeItem(atPath: records + "/local_t6.json")
+        for (words, d) in [("at 9:05", DateComponents(day: 30, hour: 9, minute: 5)), ("yesterday at 18:14", DateComponents(day: 29, hour: 18, minute: 14)), ("on Dec 22", DateComponents(day: 22, hour: 8))] {
+            var d = d, noon = DateComponents(year: 2026, month: 12, day: 30, hour: 12); d.year = 2026; d.month = 12; noon.minute = 0
+            let got = TalkBook.moment(Calendar.current.date(from: d)!, now: Calendar.current.date(from: noon)!)
+            if got != words { failures += 1 }; print(got == words ? "ok  " : "FAIL", "a moment in words ->", got, got == words ? "" : "  wanted \(words)")
+        }
         shelf = Shelf()
         session("s"); shelf.unread = ["s"]; expect("a Claude Code session with a blue dot", "s:unread")
         expect("handled", "", handled: ["s": "\(turn)"])
@@ -325,8 +343,8 @@ enum Diagnostics {
     /// Invented circles that show every mark, alone and together.
     static func invented() -> [Bead] {
         let now = Date(), pull = Request(url: "x", number: 12, repo: "site", title: "")
-        func t(_ id: String, _ title: String, _ state: Talk.State, _ label: String, _ text: String = "", ago: Double = 0.4, kind: Talk.Kind = .thread, requests: [Request] = [], asked: Talk.State? = nil, _ children: [Talk] = []) -> Talk {
-            Talk(id: id, key: id, title: title, label: label, text: text, state: state, at: now.addingTimeInterval(-ago * 3600), answer: "a", children: children, link: "", kind: kind, requests: requests, asked: asked)
+        func t(_ id: String, _ title: String, _ state: Talk.State, _ label: String, _ text: String = "", ago: Double = 0.4, kind: Talk.Kind = .thread, requests: [Request] = [], asked: Talk.State? = nil, asOf: Date? = nil, _ children: [Talk] = []) -> Talk {
+            Talk(id: id, key: id, title: title, label: label, text: text, state: state, at: now.addingTimeInterval(-ago * 3600), answer: "a", children: children, link: "", kind: kind, requests: requests, asked: asked, asOf: asOf)
         }
         func bead(_ t: Talk, _ looks: [(String, String)], code: Bool = false) -> Bead {
             var i = 0
@@ -343,6 +361,9 @@ enum Diagnostics {
                 t("d", "Site map", .done, "Finished", ago: 6, requests: [pull]), t("e", "Reminders", .done, "Finished", ago: 30), t("f", "Terms of sale", .done, "Finished", ago: 50), t("g", "Logo", .done, "Finished", ago: 70)]), looks),
             bead(t("p2", "Biology course", .unread, "Unread message", "The project has a message you did not read", kind: .project), [("graduationcap", "indigo")]),
             bead(t("p3", "Mac upkeep", .working, "Working", kind: .project), [("laptopcomputer", "olive")]),
+            bead(t("p4", "Website", .done, "", kind: .project, asOf: now.addingTimeInterval(-900), [
+                t("o1", "Payment security", .working, "Was working " + TalkBook.moment(now.addingTimeInterval(-900)), asOf: now.addingTimeInterval(-900)), t("o2", "Mobile menu", .working, "Working for 4 min"), t("o3", "Photos", .done, "Finished", ago: 3)]), [("globe", "aqua"), ("creditcard", "indigo"), ("map", "orange"), ("photo", "pink")]),
+            bead(t("p5", "Cookbook", .done, "", kind: .project, asOf: now.addingTimeInterval(-86_400), [t("o4", "Table of contents", .done, "Finished", ago: 30)]), [("fork.knife", "brown"), ("doc.text", "violet")]),
             bead(t("s1", "Personal site", .done, "Finished", kind: .session, requests: [pull]), [("chevron.left.forwardslash.chevron.right", "aqua")], code: true),
             bead(t("s2", "Test lab", .left, "Waiting for something else", "It can go on when the file arrives", kind: .session), [("flask", "magenta")], code: true),
         ]
@@ -473,6 +494,24 @@ enum Diagnostics {
         if let c = view.closed.first, !c.containers.isEmpty { print("start again"); _ = view.clickTarget("closed:" + c.name) }
     }
 
+    /// Replies as Ollama sends them, and what the widget says about each.
+    private static func modelRules() {
+        var failures = 0
+        func check(_ name: String, _ reply: [String: Any], _ want: String) {
+            let m = Collector.parseModel(reply), got = "\(m.place) | \(m.stay) | \(m.isSplit)"
+            if got != want { failures += 1 }
+            print(got == want ? "ok  " : "FAIL", name, "->", got, got == want ? "" : "  wanted \(want)")
+        }
+        let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(250)).replacingOccurrences(of: "Z", with: ".512286Z")
+        check("all on the GPU", ["name": "a", "size": 16_152_662_392, "size_vram": 16_152_662_392, "expires_at": soon], "All on the GPU | Unloads in 4\u{00A0}min | false")
+        check("split", ["name": "a", "size": 20_000, "size_vram": 12_400, "expires_at": "2318-01-01T00:00:00Z"], "38% on the CPU | Stays loaded | true")
+        check("all on the processor", ["name": "a", "size": 20_000, "size_vram": 0], "All on the CPU |  | true")
+        check("a hair on the processor", ["name": "a", "size": 20_000, "size_vram": 19_990], "All on the GPU |  | false")
+        check("more on the GPU than its size", ["name": "a", "size": 20_000, "size_vram": 20_400], "All on the GPU |  | false")
+        check("an Ollama that does not say", ["name": "a", "size": 20_000], " |  | false")
+        print(failures == 0 ? "all passed" : "\(failures) FAILED")
+    }
+
     private static func rules() {
         func service(_ id: String, _ kind: Service.Kind, hours: Double) -> Service {
             Service(id: id, kind: kind, label: id, port: nil, age: hours * 3600, cores: 0, tooltip: "", stop: .processes([]))
@@ -503,7 +542,12 @@ enum Diagnostics {
         s.disk = Disk(total: 1_000_000_000_000, free: 420_000_000_000, trash: 61_000_000_000, docker: 18_600_000_000)
         s.sessions = 21; s.workingSessions = 3
         s.heaviest = ("Docker", 1.7); s.hungriest = ("Docker", 4.2)
-        s.models = [Item(title: "gemma4:26b", detail: "20 GB, unloads in 4 min", tooltip: "", stop: .unloadModel("x"))]
+        func model(_ name: String, _ size: UInt64, onGPU: UInt64, minutes: Double) -> Item {
+            Item(title: name, detail: gigabytes(size << 30), tooltip: "", stop: .unloadModel("x"),
+                 model: LoadedModel(name: name, size: size << 30, onGPU: onGPU << 30, expires: Date().addingTimeInterval(minutes * 60 + 5)))
+        }
+        s.models = [model("gemma4:26b", 16, onGPU: 16, minutes: 4), model("qwen3-coder:30b", 21, onGPU: 13, minutes: 1e7)]
+        s.swap = 3_400_000_000; s.swapRate = 180_000_000; s.pressure = 2; s.heaviestGPU = ("Ollama", 0.92)
         s.commands = Item(title: "Background command", detail: "for 2 days", alert: .stale, tooltip: "", stop: .processes([]))
         func sv(_ id: String, _ k: Service.Kind, _ l: String, _ p: Int?, _ h: Double, _ c: Double = 0) -> Service {
             Service(id: id, kind: k, label: l, port: p, age: h * 3600, cores: c, tooltip: "", stop: .processes([]))

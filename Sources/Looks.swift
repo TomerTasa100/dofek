@@ -131,7 +131,7 @@ struct Bead: Equatable {
 
     /// Alike enough not to be drawn again.
     static func == (a: Bead, b: Bead) -> Bool {
-        a.key == b.key && a.state == b.state && a.talk.state == b.talk.state && a.symbol == b.symbol && a.tint == b.tint && a.title == b.title && a.requests == b.requests && a.below == b.below
+        a.key == b.key && a.state == b.state && a.talk.state == b.talk.state && a.talk.asOf == b.talk.asOf && a.symbol == b.symbol && a.tint == b.tint && a.title == b.title && a.requests == b.requests && a.below == b.below
     }
 }
 
@@ -332,12 +332,14 @@ extension InkView {
         layer?.endTransparencyLayer()
         if isEditing { minus(Self.minus(r)); return }
         if b.state == .left { dashes(r.insetBy(dx: -4, dy: -4)) }
-        if all.contains(where: { $0.state == .working }) {
+        let works = b.talk.isAtWork
+        if works || all.contains(where: { $0.asOf != nil }) {
             // Beside the circle, on the side of the screen's edge, like an open app in the Dock.
-            let d: CGFloat = asks ? 5 : 5.5, c = StripView.thickness / 2 - (asks ? 3.5 : 5)
+            let d: CGFloat = works ? (asks ? 5 : 5.5) : 6.5, c = StripView.thickness / 2 - (asks ? 3.5 : 5)
             let p: NSPoint
             switch side { case .right: p = NSPoint(x: r.midX + c, y: r.midY); case .left: p = NSPoint(x: r.midX - c, y: r.midY); case .top: p = NSPoint(x: r.midX, y: r.midY - c) }
-            Ink.works.setFill(); NSBezierPath(ovalIn: NSRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)).fill()
+            let k = NSRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)
+            if works { fill(k, d / 2, Ink.works) } else { ring(k, Ink.soft, 1.5) }
         }
         let unread = all.filter { $0.state == .unread }.count
         if unread > 0 { number(unread, at: r, m, Ink.news, .white) }

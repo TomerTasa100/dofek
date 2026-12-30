@@ -154,6 +154,7 @@ final class WidgetView: InkView, NSViewToolTipOwner {
         y = 16
         effort()
         memory()
+        pressure()
         disk()
         condition()
         divider()
@@ -264,6 +265,19 @@ final class WidgetView: InkView, NSViewToolTipOwner {
         gauge("Memory", "\(short(used)) of \(short(total)) GB", parts, used: used, total: total, detail: .memory)
     }
 
+    /// Whether the memory is really short. How full it is says little, because macOS always fills it.
+    private func pressure() {
+        let s = snapshot
+        y -= 3
+        if drawing { targets.append(Target(id: "#pressure", rect: NSRect(x: 0, y: y - 3, width: bounds.width, height: 22), detail: .memory)) }
+        let (words, color) = s.pressure >= 4 ? ("Memory pressure critical", Ink.hard) : s.pressure >= 2 ? ("Memory pressure high", Ink.busy) : ("Memory pressure normal", NSColor.secondaryLabelColor)
+        icon("memorychip", 11, color, centerX: left + 7, centerY: y + 8)
+        text(words, Self.digits(12), color, left: left + 19, y: y, max: 150)
+        if s.isSwapping { text("Swapping now, \(Int(s.swapRate / 1e6)) MB/s", Self.digits(12), Ink.busy, right: right, y: y, max: 160) }
+        else if s.swap > 50_000_000 { text("Swap " + gigabytes(s.swap), Self.digits(12), .secondaryLabelColor, right: right, y: y, max: 160) }
+        y += 27
+    }
+
     private func disk() {
         let d = snapshot.disk
         guard d.total > 0 else { return }
@@ -327,6 +341,9 @@ final class WidgetView: InkView, NSViewToolTipOwner {
         let s = snapshot
         if let top = s.heaviest {
             row(Item(title: "Busiest now", detail: "\(top.name), \(coresText(top.cores))", tooltip: ""), valueColor: Ink.busy, detail: .cpu)
+        }
+        if let top = s.heaviestGPU {
+            row(Item(title: "Busiest on the GPU", detail: "\(top.name), \(percent(top.share))", tooltip: ""), valueColor: Ink.busy, detail: .cpu)
         }
         let working = s.workingSessions == 0 ? "none working" : "\(s.workingSessions) working"
         row(Item(title: "Claude Code",
@@ -461,11 +478,16 @@ final class WidgetView: InkView, NSViewToolTipOwner {
         let w = text(item.title, .systemFont(ofSize: bold ? 13 : 12, weight: bold ? .medium : .regular),
                      bold ? hovered == id && click != nil ? .labelColor : titleColor : .secondaryLabelColor, left: edge, y: y, max: space)
         if !note.isEmpty, space - w > 43 { text(note, Self.digits(11), Ink.note, left: edge + w + 7, y: y + 2, max: space - w - 7) }
+        let place = item.model?.place ?? "", stay = item.model?.stay ?? "", height: CGFloat = place.isEmpty && stay.isEmpty ? 22 : 38
+        if height > 22 {
+            text(place, Self.digits(11), item.model?.isSplit == true ? Ink.busy : Ink.note, left: edge, y: y + 17, max: 130)
+            text(stay, Self.digits(11), Ink.note, right: right, y: y + 17, max: 140)
+        }
         if drawing {
-            targets.append(Target(id: id, rect: NSRect(x: 0, y: y - 3, width: bounds.width, height: 22), tip: item.tooltip, click: click,
+            targets.append(Target(id: id, rect: NSRect(x: 0, y: y - 3, width: bounds.width, height: height), tip: item.tooltip, click: click,
                                   stop: item.stop, stopRect: NSRect(x: bounds.width - margin - 66, y: y - 3, width: margin + 66, height: 22), detail: detail))
         }
-        y += 22
+        y += height
     }
 
     /// The far end of a line: its value, or the close button while the pointer is on it. Returns the width it took.

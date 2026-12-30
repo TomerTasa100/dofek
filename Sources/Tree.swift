@@ -135,8 +135,8 @@ final class TreeView: InkView {
         let free = level == 1 && live.isEmpty ? (done.count <= 6 ? done.count : 5) : 0, isOpen = unfolded.contains(parent)
         if level == 1 {
             // By what is needed, and by hand only inside every group.
-            for (title, state) in [("To answer", Talk.State.question), ("To do", .chore), ("To read", .unread), ("Working", .working), ("Open, no known question", .left), ("Waiting to be merged", .done)] {
-                let group = live.filter { $0.state == state && !$0.isOld }
+            for (title, state, works) in [("To answer", Talk.State.question, false), ("To do", .chore, false), ("To read", .unread, false), ("Working", .working, true), ("May still be working", .working, false), ("Open, no known question", .left, false), ("Waiting to be merged", .done, false)] {
+                let group = live.filter { $0.state == state && !$0.isOld && (state != .working || $0.talk.isAtWork == works) }
                 guard !group.isEmpty else { continue }
                 head(title, group.count)
                 for b in group { append(b, of: parent, level: level, up: up) }
@@ -194,7 +194,7 @@ final class TreeView: InkView {
                      many(n(.chore), "task for you", "tasks for you"),
                      many(n(.unread), "unread message", "unread messages"),
                      many(b.requests.count, "pull request", "pull requests")].compactMap { $0 }
-        return !words.isEmpty ? words.prefix(2).joined(separator: ", ") : n(.working) > 0 ? "Working, does not need you" : n(.left) > 0 ? "Open, no known question" : "All quiet"
+        return !words.isEmpty ? words.prefix(2).joined(separator: ", ") : b.talk.isAtWork ? "Working, does not need you" : n(.working) > 0 ? "May still be working" : n(.left) > 0 ? "Open, no known question" : "All quiet"
     }
 
     // MARK: Drawing
@@ -255,6 +255,7 @@ final class TreeView: InkView {
             }
             line(Self.name(b), .systemFont(ofSize: 16, weight: .semibold), .labelColor, y: y, from: from, max: wide); y += 21
             line(Self.summary(b), .systemFont(ofSize: 12.5), Ink.soft, y: y, from: from, max: wide); y += 21
+            if let d = t.asOf { y += paragraph("As of " + TalkBook.moment(d, isBare: true) + ". There was new activity here since.", .systemFont(ofSize: 12.5), Ink.soft, y: y, from: from, to: 18, lines: 2) + 3 }
             // What it says itself, and not what hangs on it.
             if t.state != .done, !t.text.isEmpty || !t.isProject { y += 3 + paragraph(t.text.isEmpty ? t.label : t.text, .systemFont(ofSize: 12.5, weight: t.needsYou ? .semibold : .regular), .labelColor, y: y + 2, from: from, to: 18, lines: 4) }
             return choosers(b, y + 7) + 7
@@ -336,7 +337,7 @@ final class TreeView: InkView {
         }
         else if !when.isEmpty { drawing = false; let w = text(when, Self.digits(11.5), Ink.soft, left: 0, y: 0, max: 80); drawing = true; text(when, Self.digits(11.5), Ink.soft, left: isMirrored ? bounds.width - far - w : far, y: r.mid - 8, max: 80); far += w + 8 }
         if isEditing { icon("line.3.horizontal", 12, Ink.soft, centerX: isMirrored ? bounds.width - 24 : 24, centerY: r.mid) }
-        else if t.state == .unread || t.state == .working, !(isHot && picks(r)) { Self.mark(t.state)!.setFill(); NSBezierPath(ovalIn: NSRect(x: isMirrored ? bounds.width - far - 8 : far, y: r.mid - 4, width: 8, height: 8)).fill() }
+        else if t.state == .unread || t.state == .working, !(isHot && picks(r)) { let k = NSRect(x: isMirrored ? bounds.width - far - 8 : far, y: r.mid - 4, width: 8, height: 8); if t.asOf == nil { fill(k, 4, Self.mark(t.state)!) } else { ring(k, Ink.soft, 1.5) } }
         drawing = false; let tall = name(r, .labelColor, y: 0) + 1 + paragraph(r.words, Self.small, Ink.soft, y: 0, from: from, lines: r.lines); drawing = true
         let y = r.y + ((r.height - tall) / 2).rounded(.down) - 1
         _ = paragraph(r.words, Self.small, Ink.soft, y: y + name(r, .labelColor, y: y) + 1, from: from, lines: r.lines)
