@@ -19,8 +19,9 @@
 
 ## The widget
 
-- **Load:** processor, graphics, heat, battery, and what drains it.
-- **Memory and disk:** split between Claude, local models, Docker and everything else. Rest the pointer on a part to see what is in it.
+- **Load:** CPU, GPU, heat, battery, and what drains it. When one app keeps the GPU busy, its name.
+- **Memory and disk:** split between Claude, local models, Docker and everything else. Rest the pointer on a part to see what is in it. The line under the memory bar says how pressed the memory really is, and turns orange when macOS is moving a lot of it to the disk.
+- **Local models:** for every model that Ollama holds, its size, whether it runs on the GPU or partly on the CPU, and until when it stays loaded.
 - **Open now:** every project with its servers, containers and tunnels, and for how long. Click one to close it. It asks first, and force is always a separate press.
 - **Closed lately:** start containers again, or open the folder.
 - **Colors:** orange is something open for more than a day, or using at least half a core. Red is a tunnel that is open to the internet.
@@ -36,6 +37,7 @@ The number in the menu bar is how many sessions and threads wait for you. Click 
 | Yellow ring with an arrow | Something has to be done by you: sign in, upload, run |
 | Blue number | Messages you have not read |
 | Green dot | Working now |
+| Hollow gray dot | May be old: a cloud thread that worked when the Claude app last looked, or a project with newer activity. The card says as of when |
 | Dashed ring | Open, with no question that is known |
 | Purple badge | An open pull request |
 | No mark | Quiet |
@@ -57,7 +59,7 @@ The number in the menu bar is how many sessions and threads wait for you. Click 
 You need a Mac with Apple silicon, macOS 15 or later, and an Xcode with the macOS 26 SDK or later. The glass background appears from macOS 26, and earlier versions get a regular blur.
 
 ```bash
-git clone https://github.com/TomerTasa100/dofek.git
+git clone -b hebrew https://github.com/TomerTasa100/dofek.git
 cd dofek
 ./build.sh
 open Dofek.app
@@ -119,6 +121,7 @@ The app also has switches for checking it without touching the desktop:
 app=Dofek.app/Contents/MacOS/Dofek
 $app --talk-rules          # the rules of the strip, on invented sessions
 $app --rules               # the rules of the reminders, without sending any
+$app --model-rules         # what is said about a loaded model
 $app --pick-rules          # the rules of the model picker
 $app --demo /tmp/widget    # draws the widget with invented data
 ```
