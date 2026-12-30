@@ -39,11 +39,11 @@ struct Detail {
 
     private static let system = "macOS ושירותי מערכת"
 
-    private static func color(_ app: String) -> NSColor { app == "Claude" ? Ink.claude : app == "Docker" ? Ink.docker : Ink.other }
+    private static func color(_ app: AppUse) -> NSColor { app.isModel ? Ink.models : app.name == "Claude" ? Ink.claude : app.name == "Docker" ? Ink.docker : Ink.other }
 
     /// The biggest few, and one line for what cannot be read because it belongs to macOS.
     private static func ranked(_ apps: [AppUse], by size: (AppUse) -> Double, least: Double, rest: Double, text: (Double) -> String) -> [Line] {
-        let sorted = apps.map { (name: $0.name, size: size($0), color: color($0.name)) }.sorted { $0.size > $1.size }
+        let sorted = apps.map { (name: $0.name, size: size($0), color: color($0)) }.sorted { $0.size > $1.size }
         var all = sorted.filter { $0.size >= least }.prefix(8).map { $0 }
         if rest >= least { all.append((system, rest, Ink.other)); all.sort { $0.size > $1.size } }
         let small = sorted.map(\.size).reduce(0, +) + max(0, rest) - all.map(\.size).reduce(0, +)
@@ -56,8 +56,10 @@ struct Detail {
     private static func cpu(_ s: Snapshot) -> Detail {
         let busy = s.cores.reduce(0, +)
         let lines = ranked(s.apps, by: \.cores, least: 0.05, rest: busy - s.apps.map(\.cores).reduce(0, +)) { String(format: "%.1f", max(0.1, $0)) }
-        return Detail(title: "מי מעסיק את המעבד", value: "\(String(format: "%.1f", busy)) מתוך \(s.cores.count) ליבות", groups: [Group(lines: lines)],
-                      notes: lines.isEmpty ? ["שום דבר לא מעסיק אותו כרגע"] : ["המספרים הם ליבות: 1.0 פירושו ליבה שלמה"])
+        let graphics = ranked(s.apps, by: \.gpu, least: 0.01, rest: s.systemGPU) { "\(Int(($0 * 100).rounded()))%" }
+        return Detail(title: "מי מעסיק את המעבד", value: "\(String(format: "%.1f", busy)) מתוך \(s.cores.count) ליבות", groups: [Group(lines: lines), Group(title: "מי מעסיק את ה-GPU", lines: graphics)],
+                      notes: [lines.isEmpty ? "שום דבר לא מעסיק את המעבד כרגע" : "במעבד המספרים הם ליבות: 1.0 פירושו ליבה שלמה"]
+                          + (graphics.isEmpty ? ["ה-GPU פנוי"] : []) + (s.gpuMemory > 0 ? ["בזיכרון של ה-GPU יש עכשיו \(gigabytes(s.gpuMemory))"] : []))
     }
 
     private static func power(_ s: Snapshot) -> Detail {
@@ -74,7 +76,8 @@ struct Detail {
         var lines = ranked(apps, by: { Double($0.memory) }, least: 50_000_000, rest: total - apps.map { Double($0.memory) }.reduce(0, +)) { gigabytes(UInt64($0)) }
         for i in lines.indices where lines[i].name == "מודלים" { lines[i].color = Ink.models }
         if s.otherOllama { for i in lines.indices where lines[i].name == system { lines[i].name = "macOS, משתמשים אחרים ושירותי מערכת" } }
-        return Detail(title: all ? "מי תופס את הזיכרון" : "שאר הזיכרון", value: gigabytes(UInt64(total)), groups: [Group(lines: lines)])
+        return Detail(title: all ? "מי תופס את הזיכרון" : "שאר הזיכרון", value: gigabytes(UInt64(total)), groups: [Group(lines: lines)],
+                      notes: all ? ["המק יכול לפנות מיד \(Int((s.available * 100).rounded()))% מהזיכרון"] + (s.swap > 0 ? ["בדיסק (swap) יש \(gigabytes(s.swap)), " + (s.isSwapping ? "ויש שם תנועה עכשיו" : "ואין שם תנועה כרגע")] : []) : [])
     }
 
     // MARK: Claude
@@ -107,8 +110,8 @@ struct Detail {
     // MARK: Models and Docker
 
     private static func models(_ s: Snapshot) -> Detail {
-        Detail(title: "מודלים", value: s.modelMemory > 0 ? gigabytes(s.modelMemory) : "", groups: [Group(lines: s.models.map { Line(name: $0.title, value: $0.detail, color: Ink.models) })],
-               notes: s.models.isEmpty ? ["אין מודל טעון"] : [])
+        Detail(title: "מודלים", value: s.modelMemory > 0 ? gigabytes(s.modelMemory) : "", groups: [Group(lines: s.models.map { Line(name: $0.title, note: $0.model?.place ?? "", value: $0.detail, color: Ink.models, isActive: $0.model?.isSplit == true) })],
+               notes: s.models.isEmpty ? ["אין מודל טעון"] : s.models.contains { $0.model?.isSplit == true } ? ["מודל שלא נכנס כולו ל-GPU עובד לאט יותר"] : [])
     }
 
     private static func docker(_ s: Snapshot) -> Detail {

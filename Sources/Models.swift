@@ -47,6 +47,7 @@ struct Item {
     var cores: Double = 0
     var tooltip: String
     var stop: Stopper?
+    var model: LoadedModel?    // adds a small second line: where it runs, and until when it stays
 }
 
 /// Something that was closed from the widget. Containers can be started again.
@@ -99,6 +100,25 @@ struct AppUse {
     var memory: UInt64 = 0
     var cores: Double = 0
     var watts: Double = 0
+    var gpu: Double = 0        // share of the whole GPU
+    var isModel = false
+}
+
+/// A model that Ollama holds in memory, and how much of it the GPU runs.
+struct LoadedModel {
+    let name: String
+    let size: UInt64
+    let onGPU: UInt64?         // nil when this version of Ollama does not say
+    let expires: Date?
+
+    /// Rounded the way `ollama ps` rounds it.
+    var cpuPercent: Int? { onGPU.flatMap { size == 0 ? nil : Int((Double(size - min(size, $0)) / Double(size) * 100).rounded()) } }
+    var isSplit: Bool { (cpuPercent ?? 0) > 0 }
+    var place: String { cpuPercent.map { $0 == 0 ? "כולו על ה-GPU" : $0 == 100 ? "כולו על המעבד" : "\($0)% על המעבד" } ?? "" }
+    var stay: String {
+        guard let left = expires?.timeIntervalSinceNow else { return "" }
+        return left > 86_400 * 30 ? "נשאר טעון" : left > 0 ? "ייפרק בעוד " + duration(left) : ""
+    }
 }
 
 /// One open Claude Code conversation with everything it started.
@@ -123,7 +143,12 @@ struct Snapshot {
     var cores: [Double] = []
     var gpu = 0.0
     var usedMemory: UInt64 = 0
+    var gpuMemory: UInt64 = 0
+    var systemGPU = 0.0        // the part of macOS itself, mostly drawing the screen
     var pressure = 1
+    var available = 0.0        // share of memory that macOS can hand out right away
+    var swap: UInt64 = 0       // memory that spilled over to the disk
+    var swapRate = 0.0         // bytes a second going to the disk and back, now
     var thermal = ProcessInfo.ThermalState.nominal
     var battery: Battery?
     var disk = Disk()
@@ -142,11 +167,15 @@ struct Snapshot {
     var otherOllama = false
     var heaviest: (name: String, cores: Double)?
     var hungriest: (name: String, watts: Double)?
+    var heaviestGPU: (name: String, share: Double)?
 
     var projects: [Project] = []
     var others: [Item] = []
     var dockerRunning = false
     var runningContainers: Set<String> = []
+
+    /// Some swap is normal and harmless. Moving a lot of it right now is what makes everything slow.
+    var isSwapping: Bool { swapRate >= 10_000_000 }
 
     var cpu: Double { cores.isEmpty ? 0 : cores.reduce(0, +) / Double(cores.count) }
 }
